@@ -41,11 +41,35 @@ export interface Parsed {
   readonly given: ReadonlyMap<string, string | true>;
 }
 
+const NUMERIC_LONG: Readonly<Record<string, string>> = { '--count': '--count', '-n': '--count', '--seed': '--seed', '-s': '--seed' };
+
+// parseArgs takes a value starting with a dash only as `--name=value`; join `--count -1` that way so the
+// value reaches our own range check instead of Node's "argument is ambiguous" message.
+function joinNegativeNumbers(args: readonly string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i] ?? '';
+    const next = args[i + 1];
+    const long = NUMERIC_LONG[arg];
+    if (arg === '--') {
+      out.push(...args.slice(i));
+      break;
+    }
+    if (long !== undefined && next !== undefined && /^-\d/u.test(next)) {
+      out.push(`${long}=${next}`);
+      i++;
+    } else {
+      out.push(arg);
+    }
+  }
+  return out;
+}
+
 /** Parses arguments strictly; each option may be given at most once. */
 export function parse(args: readonly string[]): Parsed {
   let result;
   try {
-    result = parseArgs({ args: [...args], options: OPTIONS, allowPositionals: true, strict: true, tokens: true });
+    result = parseArgs({ args: joinNegativeNumbers(args), options: OPTIONS, allowPositionals: true, strict: true, tokens: true });
   } catch (error) {
     if (!(error instanceof Error)) throw error;
     // Node's text for this error ends with an unbalanced quote and a hint about positionals that does not apply here.

@@ -75,6 +75,18 @@ describe('usage errors exit 2 with stderr only', () => {
     expect(stderr).toContain("Run 'czech-test-data ico --help' for usage.");
   });
 
+  it.each([
+    [['ico', '--count', '-1'], '--count must be an integer from 1 to 10000'],
+    [['ico', '-n', '-1'], '--count must be an integer from 1 to 10000'],
+    [['ico', '--seed', '-5'], '--seed must be an integer from 0 to 4294967295'],
+    [['ico', '-s', '-5'], '--seed must be an integer from 0 to 4294967295'],
+  ])('negative number after %j gives the range error, not Node\'s "ambiguous"', (args, message) => {
+    const { stderr, exitCode } = run(args);
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain(`czech-test-data: ${message}\n`);
+    expect(stderr).not.toContain('ambiguous');
+  });
+
   it('points to the general help when the identifier is unknown', () => {
     expect(run(['foo']).stderr).toContain(GENERAL_HINT);
   });
