@@ -47,8 +47,10 @@ export function parse(args: readonly string[]): Parsed {
   try {
     result = parseArgs({ args: [...args], options: OPTIONS, allowPositionals: true, strict: true, tokens: true });
   } catch (error) {
-    if (error instanceof Error) throw new UsageError(error.message);
-    throw error;
+    if (!(error instanceof Error)) throw error;
+    // Node's text for this error ends with an unbalanced quote and a hint about positionals that does not apply here.
+    const unknown = /^Unknown option '(.+?)'\. To specify a positional/u.exec(error.message);
+    throw new UsageError(unknown ? `unknown option ${unknown[1] ?? ''}` : error.message);
   }
   const given = new Map<string, string | true>();
   for (const token of result.tokens) {
