@@ -70,3 +70,7 @@ If tests and rules contradict each other, stop and report the conflict. Do not "
   `"sideEffects": false`, ESM first.
 - CLI is a separate entry point, never loaded by library imports; use `node:util` `parseArgs`, no CLI deps.
 - Large data (e.g. full postal code list) only as an optional subpath import, never in the core.
+
+## On GitHub (`@claude` in issues and PRs)
+- When you change code for an issue, open the pull request yourself with `gh pr create` (base `main`,
+  `Fixes #<issue>` in the body). Do not post a "Create PR" link instead.
