@@ -40,4 +40,4 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: |
             --max-turns 30
-            --allowedTools "Bash(npm test),Bash(npx vitest run:*),Bash(npm run lint),Bash(npm run typecheck),Bash(npm run build)"
+            --allowedTools "Bash(gh pr create:*),Bash(npm test),Bash(npx vitest run:*),Bash(npm run lint),Bash(npm run typecheck),Bash(npm run build)"
