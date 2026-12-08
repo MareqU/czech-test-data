@@ -67,6 +67,14 @@ describe('usage errors exit 2 with stderr only', () => {
     expect(stdout).toBe('');
   });
 
+  it.each(['--variant', '-x'])('reports unknown option %s with its own short message', (option) => {
+    const { stderr, exitCode } = run(['ico', option]);
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain(`unknown option ${option}\n`);
+    expect(stderr).not.toContain('positional');
+    expect(stderr).toContain("Run 'czech-test-data ico --help' for usage.");
+  });
+
   it('points to the general help when the identifier is unknown', () => {
     expect(run(['foo']).stderr).toContain(GENERAL_HINT);
   });
