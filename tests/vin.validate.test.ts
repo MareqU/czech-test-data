@@ -51,7 +51,6 @@ const INVALID_SAMPLES: readonly (readonly [string, string, string])[] = [
   ['badChecksum', '1G4AH59H55G118341', 'official US sample, 4 to 5'],
   ['badChecksum', 'TMBZZZ5JZ8B012345', 'legacy European shape, filler Z in position 9'],
   ['badChecksum', 'TM1VM11233A000001', 'Czech uredni cislo shape (3.4), the correct check digit is 7'],
-  ['nonNumericSerial', 'TMBJR8NX5PY1234S6', 'S in position 16'],
   ['nonNumericSerial', 'TMBJR8NX8PY1234S6', 'S in position 16, check digit recomputed (S = 404, r = 8)'],
   ['nonNumericSerial', 'TMBJR8NX3PY1234S6', 'same with a wrong check digit: serial before checksum'],
   ['forbiddenLetter', 'TMBJR8NX3PYI23456', 'I for 1'],
