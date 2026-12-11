@@ -87,6 +87,12 @@ describe('usage errors exit 2 with stderr only', () => {
     expect(stderr).not.toContain('ambiguous');
   });
 
+  it('says "missing identifier" for validate without an identifier', () => {
+    const { stderr, exitCode } = run(['validate']);
+    expect(exitCode).toBe(2);
+    expect(stderr).toBe(`czech-test-data: missing identifier\n${GENERAL_HINT}\n`);
+  });
+
   it('points to the general help when the identifier is unknown', () => {
     expect(run(['foo']).stderr).toContain(GENERAL_HINT);
   });
