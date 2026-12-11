@@ -27,7 +27,7 @@ function out(stdout: string): CliResult {
 function validateCommand(rest: readonly string[], parsed: Parsed, stdin: string | undefined): CliResult {
   const [id, ...values] = rest;
   const entry = find(id);
-  if (entry === undefined) throw new UsageError(`unknown identifier: ${id ?? '(missing)'}`);
+  if (entry === undefined) throw new UsageError(id === undefined ? 'missing identifier' : `unknown identifier: ${id}`);
   return validate(entry, values, parsed, stdin);
 }
 
