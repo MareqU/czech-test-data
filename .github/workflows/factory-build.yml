@@ -78,8 +78,12 @@ jobs:
         id: gate1
         env:
           EXEC: ${{ steps.tests.outputs.execution_file }}
+          STATION: test-writer
         run: |
           set -euo pipefail
+          # Every action step writes its transcript to the same file; keep this one under its own name.
+          mkdir -p "$RUNNER_TEMP/transcripts"
+          [ -f "$EXEC" ] && cp "$EXEC" "$RUNNER_TEMP/transcripts/$STATION.json"
           # The agent's final reply: a summary, then `VERDICT: <value>` on its own line.
           reply=$( [ -f "$EXEC" ] && jq -r '[.[] | select(.type == "result")][-1].result // empty' "$EXEC" || true)
           verdict=$(sed -n 's/^[`*]*VERDICT: *`*\([a-z_]*\).*/\1/p' <<<"$reply" | tail -1)
@@ -146,8 +150,12 @@ jobs:
         if: steps.gate1.outputs.next == 'implement'
         env:
           EXEC: ${{ steps.impl.outputs.execution_file }}
+          STATION: implementer
         run: |
           set -euo pipefail
+          # Every action step writes its transcript to the same file; keep this one under its own name.
+          mkdir -p "$RUNNER_TEMP/transcripts"
+          [ -f "$EXEC" ] && cp "$EXEC" "$RUNNER_TEMP/transcripts/$STATION.json"
           # The agent's final reply: a summary, then `VERDICT: <value>` on its own line.
           reply=$( [ -f "$EXEC" ] && jq -r '[.[] | select(.type == "result")][-1].result // empty' "$EXEC" || true)
           verdict=$(sed -n 's/^[`*]*VERDICT: *`*\([a-z_]*\).*/\1/p' <<<"$reply" | tail -1)
@@ -189,8 +197,6 @@ jobs:
         if: steps.gate1.outputs.next == 'check' || steps.gate2.outputs.next == 'check'
         env:
           TITLE: ${{ github.event.issue.title }}
-          TESTS_FILE: ${{ steps.tests.outputs.execution_file }}
-          IMPL_FILE: ${{ steps.impl.outputs.execution_file }}
         run: |
           set -euo pipefail
           metrics() { # turns, cost and time of one station from its transcript
@@ -209,8 +215,8 @@ jobs:
             echo
             echo "| Station | Run |"
             echo "|---|---|"
-            echo "| test-writer | $(metrics "$TESTS_FILE") |"
-            echo "| implementer | $(metrics "$IMPL_FILE") |"
+            echo "| test-writer | $(metrics "$RUNNER_TEMP/transcripts/test-writer.json") |"
+            echo "| implementer | $(metrics "$RUNNER_TEMP/transcripts/implementer.json") |"
             echo
             echo "Fixes #$ISSUE"
           } > "$RUNNER_TEMP/commit-message.md"
@@ -238,16 +244,19 @@ jobs:
             --max-turns 5
             --allowedTools "Bash(git push origin HEAD:refs/heads/factory/issue-${{ github.event.issue.number }}),Bash(gh pr create --base main --head factory/issue-${{ github.event.issue.number }} --fill)"
 
-      # Transcripts of both stations (every tool call, turns, cost); kept out of the public log, 7 days.
+      - name: Keep the publisher transcript
+        if: always() && steps.publish.outcome != 'skipped'
+        env:
+          EXEC: ${{ steps.publish.outputs.execution_file }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/transcripts"
+          if [ -f "$EXEC" ]; then cp "$EXEC" "$RUNNER_TEMP/transcripts/publisher.json"; fi
+
+      # Transcripts of all agent steps (every tool call, turns, cost); kept out of the public log, 7 days.
       - uses: actions/upload-artifact@v7
-        if: always() && steps.tests.outputs.execution_file != ''
+        if: always()
         with:
-          name: factory-build-test-writer-issue-${{ github.event.issue.number }}
-          path: ${{ steps.tests.outputs.execution_file }}
-          retention-days: 7
-      - uses: actions/upload-artifact@v7
-        if: always() && steps.impl.outputs.execution_file != ''
-        with:
-          name: factory-build-implementer-issue-${{ github.event.issue.number }}
-          path: ${{ steps.impl.outputs.execution_file }}
+          name: factory-build-transcripts-issue-${{ github.event.issue.number }}
+          path: ${{ runner.temp }}/transcripts/
+          if-no-files-found: ignore
           retention-days: 7
