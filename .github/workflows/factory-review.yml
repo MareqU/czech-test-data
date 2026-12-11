@@ -1,0 +1,134 @@
+name: Factory – review
+
+# Station "review" of the software factory: every pull request from this repository gets a review
+# by the pr-reviewer agent, in parallel with CI (both start on the same event).
+#
+#   agent config from main → pr-reviewer (agent, read-only) → review in the PR (shell)
+#
+# A `blocker` finding makes it "request changes", anything else a comment review.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: factory-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true # a new push makes the running review stale
+
+jobs:
+  review:
+    # Forks get no secrets, Dependabot PRs are covered by CI, drafts are not ready.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write # the review
+      issues: read # the linked issue
+      id-token: write # Claude GitHub App token exchange
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0 # the diff against the base
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      # On `pull_request` the checkout is the PR branch, so a PR could rewrite the reviewer's own
+      # instructions. Every file that configures Claude Code (.claude/, any CLAUDE.md or CLAUDE.local.md,
+      # .mcp.json) that the PR adds or changes is put back as on the base, or removed if the base has none.
+      - name: Agent config from the base branch
+        id: config
+        run: |
+          set -euo pipefail
+          git diff --name-only --no-renames "$BASE_SHA" HEAD \
+            | { grep -E '^\.claude/|(^|/)CLAUDE(\.local)?\.md$|^\.mcp\.json$' || true; } \
+            | while read -r path; do
+                if git cat-file -e "$BASE_SHA:$path" 2>/dev/null; then
+                  git checkout "$BASE_SHA" -- "$path"
+                else
+                  rm -f "$path"
+                fi
+                echo "from base: $path"
+              done
+          if [ -f .claude/agents/pr-reviewer.md ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::pr-reviewer is not on the base branch yet, no review."
+          fi
+
+      - name: pr-reviewer
+        id: review
+        if: steps.config.outputs.ready == 'yes'
+        continue-on-error: true # the next step reports a failed review in the PR
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Review pull request #${{ github.event.pull_request.number }}.
+
+            - What it is for: `gh pr view ${{ github.event.pull_request.number }}`, and the issue it fixes, if any
+              (`gh issue view <n>`).
+            - What it changes: `git diff ${{ github.event.pull_request.base.sha }}...HEAD`
+              (commits: `git log ${{ github.event.pull_request.base.sha }}..HEAD`).
+            - `.claude/` and `CLAUDE.md` in the working tree come from the base branch on purpose; review the PR's
+              changes to them from the diff.
+
+            Follow your instructions for criteria, severity and the format of the final reply.
+          claude_args: |
+            --agent pr-reviewer
+            --max-turns 40
+            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(npm test),Bash(npx vitest run:*),Bash(npm run build),Bash(npm run size)"
+
+      - name: Review in the PR
+        if: steps.config.outputs.ready == 'yes'
+        env:
+          EXEC: ${{ steps.review.outputs.execution_file }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/transcripts"
+          [ -f "$EXEC" ] && cp "$EXEC" "$RUNNER_TEMP/transcripts/pr-reviewer.json"
+          result() { jq -r "[.[] | select(.type == \"result\")][-1] | $1" "$EXEC"; }
+
+          reply=$( [ -f "$EXEC" ] && result '.result // empty' || true)
+          verdict=$(sed -n 's/^[`*]*VERDICT: *`*\([a-z_]*\).*/\1/p' <<<"$reply" | tail -1)
+          case "$verdict" in
+            approve|changes) ;;
+            *)
+              gh pr comment "$PR" --body "**Factory – review failed**: the reviewer returned no verdict. [Run log]($RUN_URL)"
+              exit 1 ;;
+          esac
+          metrics=$(result '"\(.num_turns) turns, $\(.total_cost_usd * 100 | round / 100), \(.duration_ms / 1000 | round) s"')
+
+          {
+            echo "## Factory – review"
+            echo
+            grep -v 'VERDICT:' <<<"$reply" || true
+            echo
+            echo "pr-reviewer: $metrics · [run log]($RUN_URL)"
+          } > "$RUNNER_TEMP/review.md"
+
+          if [ "$verdict" = changes ]; then
+            gh pr review "$PR" --request-changes --body-file "$RUNNER_TEMP/review.md"
+          else
+            gh pr review "$PR" --comment --body-file "$RUNNER_TEMP/review.md"
+          fi
+
+      # Transcript of the reviewer (every tool call, turns, cost); kept out of the public log, 7 days.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: factory-review-transcript-pr-${{ github.event.pull_request.number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/transcripts/
+          if-no-files-found: ignore
+          retention-days: 7
