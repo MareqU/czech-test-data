@@ -35,6 +35,7 @@ jobs:
           cache: npm
       - run: npm ci
       - uses: anthropics/claude-code-action@v1
+        id: claude
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
@@ -60,3 +61,11 @@ jobs:
           claude_args: |
             --max-turns 40
             --allowedTools "Task,Agent,Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*),Bash(git checkout -b:*),Bash(git status),Bash(git diff:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(npm test),Bash(npx vitest run:*),Bash(npx eslint:*),Bash(npm run lint),Bash(npm run typecheck),Bash(npm run build),Bash(npm run check)"
+      # The run's full transcript (every tool call, subagents, turns, cost) for checking and metrics.
+      # Kept out of the public log; artifacts expire after 7 days.
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.claude.outputs.execution_file != ''
+        with:
+          name: factory-build-transcript-issue-${{ github.event.issue.number }}
+          path: ${{ steps.claude.outputs.execution_file }}
+          retention-days: 7
