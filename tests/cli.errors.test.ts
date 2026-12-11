@@ -129,3 +129,21 @@ describe('library RangeError becomes an error line with exit 2 (section 2.2)', (
     expect(run(['bank-account', '-n', '5', '--bank-code', 'ZZZZ', '-s', '1']).stdout).toBe('');
   });
 });
+
+describe('reference date errors name the CLI option', () => {
+  it.each([
+    ['2026-02-30', /--reference-date/u],
+    ['1854-01-01', /--reference-date.*1854-01-01/u],
+  ])('rejects --reference-date %s', (date, pattern) => {
+    const { stderr, exitCode } = run(['birth-number', '--reference-date', date]);
+    expect(exitCode).toBe(2);
+    expect(stderr).toMatch(pattern);
+    expect(stderr).not.toContain('referenceDate');
+  });
+
+  it('explains why a too early reference date is unusable', () => {
+    const { stderr } = run(['birth-number', '--reference-date', '1854-01-01']);
+    expect(stderr).not.toContain('leaves no date in range');
+    expect(stderr).toMatch(/1854/u);
+  });
+});
