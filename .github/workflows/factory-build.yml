@@ -6,7 +6,7 @@ name: Factory – build
 #
 #   test-writer (agent) → gate 1 (shell) → implementer (agent) → gate 2 (shell) → npm run check → PR
 #
-# Agents only change files and return a verdict (--json-schema). Gates, the commit and issue comments
+# Agents only change files and end with a verdict line (`VERDICT: …`). Gates, the commit and issue comments
 # are plain shell, so they always happen the same way. Push and PR need the Claude GitHub App token
 # (so that the PR starts CI), which only an action step has – a third, narrow agent step does that.
 on:
@@ -50,6 +50,7 @@ jobs:
       # ── Station 1: test-writer ──────────────────────────────────────────────────────────────
       - name: test-writer
         id: tests
+        continue-on-error: true # the gate decides and comments on the issue
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -60,27 +61,29 @@ jobs:
 
             Add or change a test in `tests/` that shows the bug, and run it. Do not commit.
 
-            Return a verdict:
+            End your final reply with the verdict on its own line, exactly `VERDICT: <value>`:
             - `reproduced`: your test fails now, because of the bug.
             - `test_only`: the bug is in a test itself; your change in `tests/` is the whole fix and the tests pass.
             - `stop`: you cannot reproduce the bug, the report is unclear, or the fix needs a decision
               (public API, rules in `docs/rules/`, size budget). Leave the files unchanged.
-            In `summary` (2–5 sentences, English) say what you found and what you changed, or why you stopped.
+            Before that line write a summary (2–5 sentences, English): what you found and what you changed,
+            or why you stopped.
           claude_args: |
             --agent test-writer
             --max-turns 30
             --allowedTools "Bash(gh issue view:*),Bash(git status),Bash(git diff:*),Bash(npm test),Bash(npx vitest run:*),Bash(npx eslint:*)"
-            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["reproduced","test_only","stop"]},"summary":{"type":"string"}},"required":["verdict","summary"],"additionalProperties":false}'
 
       # ── Gate 1: did the test-writer do what it says? ────────────────────────────────────────
       - name: Gate 1 – tests
         id: gate1
         env:
-          OUT: ${{ steps.tests.outputs.structured_output }}
+          EXEC: ${{ steps.tests.outputs.execution_file }}
         run: |
           set -euo pipefail
-          verdict=$(jq -r '.verdict // empty' <<<"$OUT")
-          summary=$(jq -r '.summary // empty' <<<"$OUT")
+          # The agent's final reply: a summary, then `VERDICT: <value>` on its own line.
+          reply=$( [ -f "$EXEC" ] && jq -r '[.[] | select(.type == "result")][-1].result // empty' "$EXEC" || true)
+          verdict=$(sed -n 's/^[`*]*VERDICT: *`*\([a-z_]*\).*/\1/p' <<<"$reply" | tail -1)
+          summary=$(grep -v 'VERDICT:' <<<"$reply" || true)
           printf '%s\n' "$summary" > "$RUNNER_TEMP/tests-summary.md"
           stop() { # comment on the issue and end the line; $2 = fail the job
             gh issue comment "$ISSUE" --body "**Factory – build stopped** ($1)
@@ -91,7 +94,7 @@ jobs:
             echo "next=stop" >> "$GITHUB_OUTPUT"
             [ "${2:-}" = fail ] && exit 1 || exit 0
           }
-          [ -n "$verdict" ] || stop "test-writer returned no verdict" fail
+          case "$verdict" in reproduced|test_only|stop) ;; *) stop "test-writer returned no verdict" fail ;; esac
           [ "$verdict" = stop ] && stop "test-writer: cannot continue"
 
           changed=$(git status --porcelain --untracked-files=all | cut -c4-)
@@ -114,6 +117,7 @@ jobs:
       # ── Station 2: implementer ──────────────────────────────────────────────────────────────
       - name: implementer
         id: impl
+        continue-on-error: true
         if: steps.gate1.outputs.next == 'implement'
         uses: anthropics/claude-code-action@v1
         with:
@@ -125,27 +129,29 @@ jobs:
             The uncommitted changes in `tests/` (`git diff`, `git status`) show the bug: they fail now.
             Change `src/` until `npm test` passes. Never change `tests/` or `docs/`. Do not commit.
 
-            Return a verdict:
+            End your final reply with the verdict on its own line, exactly `VERDICT: <value>`:
             - `fixed`: `npm test` passes.
             - `stop`: a test contradicts the rules in `docs/rules/`, or the fix needs a decision
               (public API, rules, size budget).
-            In `summary` (2–5 sentences, English) say what was wrong and what you changed, or why you stopped.
+            Before that line write a summary (2–5 sentences, English): what was wrong and what you changed,
+            or why you stopped.
           claude_args: |
             --agent implementer
             --max-turns 30
             --allowedTools "Bash(gh issue view:*),Bash(git status),Bash(git diff:*),Bash(npm test),Bash(npx vitest run:*),Bash(npx eslint:*),Bash(npm run lint),Bash(npm run typecheck)"
-            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["fixed","stop"]},"summary":{"type":"string"}},"required":["verdict","summary"],"additionalProperties":false}'
 
       # ── Gate 2: did the implementer stay in src/? ───────────────────────────────────────────
       - name: Gate 2 – fix
         id: gate2
         if: steps.gate1.outputs.next == 'implement'
         env:
-          OUT: ${{ steps.impl.outputs.structured_output }}
+          EXEC: ${{ steps.impl.outputs.execution_file }}
         run: |
           set -euo pipefail
-          verdict=$(jq -r '.verdict // empty' <<<"$OUT")
-          summary=$(jq -r '.summary // empty' <<<"$OUT")
+          # The agent's final reply: a summary, then `VERDICT: <value>` on its own line.
+          reply=$( [ -f "$EXEC" ] && jq -r '[.[] | select(.type == "result")][-1].result // empty' "$EXEC" || true)
+          verdict=$(sed -n 's/^[`*]*VERDICT: *`*\([a-z_]*\).*/\1/p' <<<"$reply" | tail -1)
+          summary=$(grep -v 'VERDICT:' <<<"$reply" || true)
           printf '%s\n' "$summary" > "$RUNNER_TEMP/impl-summary.md"
           stop() {
             gh issue comment "$ISSUE" --body "**Factory – build stopped** ($1)
@@ -156,7 +162,7 @@ jobs:
             echo "next=stop" >> "$GITHUB_OUTPUT"
             [ "${2:-}" = fail ] && exit 1 || exit 0
           }
-          [ -n "$verdict" ] || stop "implementer returned no verdict" fail
+          case "$verdict" in fixed|stop) ;; *) stop "implementer returned no verdict" fail ;; esac
           [ "$verdict" = stop ] && stop "implementer: cannot continue"
 
           git add -N . && git diff -- tests | sha256sum | cmp -s - "$RUNNER_TEMP/tests.sha" \
