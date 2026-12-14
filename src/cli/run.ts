@@ -50,6 +50,19 @@ function dispatch(args: readonly string[], stdin: string | undefined): CliResult
   return command === 'validate' ? validateCommand(rest, parsed, stdin) : generateCommand(command, rest, parsed);
 }
 
+// The library names `referenceDate`; a CLI user knows `--reference-date`. The message is built from the error's
+// data (`option`, `earliest`), never by rewriting the library text (issue #68).
+function cliMessage(error: RangeError, args: readonly string[]): string {
+  const { option, earliest } = error as RangeError & { readonly option?: unknown; readonly earliest?: unknown };
+  if (option !== 'referenceDate') return error.message;
+  const flag = args.findIndex((arg) => arg === '--reference-date' || arg.startsWith('--reference-date='));
+  const given = args[flag] ?? '';
+  const date = given.includes('=') ? given.slice(given.indexOf('=') + 1) : (args[flag + 1] ?? '');
+  return typeof earliest === 'string'
+    ? `--reference-date ${date} is before ${earliest}, the earliest birth date this generator can produce`
+    : `--reference-date must be a calendar date written as YYYY-MM-DD, got ${JSON.stringify(date)}`;
+}
+
 /**
  * Runs the CLI on `args` (without node and script) and returns what to print and the exit code:
  * 0 success, 1 `validate` found an invalid value, 2 usage error or a library `RangeError`.
@@ -63,8 +76,9 @@ export function run(args: readonly string[], stdin?: string): CliResult {
   } catch (error) {
     if (!(error instanceof UsageError || error instanceof RangeError)) throw error;
     const entry = target(args);
+    const message = error instanceof UsageError ? error.message : cliMessage(error, args);
     const hint = `Run 'czech-test-data${entry === undefined ? '' : ` ${entry.id}`} --help' for usage.`;
-    return { stdout: '', stderr: `czech-test-data: ${error.message}\n${hint}\n`, exitCode: 2 };
+    return { stdout: '', stderr: `czech-test-data: ${message}\n${hint}\n`, exitCode: 2 };
   }
 }
 

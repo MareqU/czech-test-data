@@ -27,6 +27,31 @@ export function todayUtc(): string {
 }
 
 /**
+ * A `RangeError` that also carries the facts as data, so callers (the CLI) need not parse the message.
+ *
+ * `option` is the library option at fault, e.g. `'referenceDate'`; `earliest` is set only for an empty date
+ * range: the first date of the range, `YYYY-MM-DD`.
+ */
+export interface OptionRangeError extends RangeError {
+  readonly option: string;
+  readonly earliest?: string;
+}
+
+/** Builds an {@link OptionRangeError}; `earliest` is only set for an empty range. */
+function optionRangeError(message: string, option: string, earliest?: string): OptionRangeError {
+  return Object.assign(new RangeError(message), earliest === undefined ? { option } : { option, earliest });
+}
+
+/**
+ * The error for a date range that `referenceDate` leaves empty. With `earliest` (the first date of the range)
+ * the range lies after `referenceDate`; without it the range lies before it.
+ */
+export function referenceDateBeforeRange(referenceDate: string, earliest?: string): OptionRangeError {
+  const reason = earliest === undefined ? 'leaves no date in range' : `before ${earliest}, the earliest date in range`;
+  return optionRangeError(`referenceDate ${JSON.stringify(referenceDate)}: ${reason}`, 'referenceDate', earliest);
+}
+
+/**
  * Checks a `referenceDate` option, or defaults it to {@link todayUtc} when omitted.
  *
  * @throws RangeError naming `referenceDate` if it is not a real calendar date written as `YYYY-MM-DD`.
@@ -36,8 +61,9 @@ export function resolveReferenceDate(referenceDate: string | undefined): string 
     return todayUtc();
   }
   if (!isCalendarDate(referenceDate)) {
-    throw new RangeError(
+    throw optionRangeError(
       `referenceDate must be a calendar date written as YYYY-MM-DD, got ${JSON.stringify(referenceDate)}`,
+      'referenceDate',
     );
   }
   return referenceDate;

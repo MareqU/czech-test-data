@@ -4,6 +4,7 @@
 // edge and invalid variants.
 import { dateParts, fromDayNumber, isCalendarDate, pad, toDayNumber } from '../core/date.js';
 import type { Random } from '../core/random.js';
+import { referenceDateBeforeRange } from '../core/settings.js';
 import type { IdentifierContext } from '../core/types.js';
 
 type BirthNumberGender = 'male' | 'female';
@@ -58,18 +59,10 @@ export function optionError(name: string, value: unknown, expected: string): Ran
   return new RangeError(`${name} ${JSON.stringify(value)}: ${expected}`);
 }
 
-/**
- * The error for a fixed range that `referenceDate` leaves empty (amendment A3; birthNumber rules section 9).
- * A fixed range is never empty on its own, so the error names `referenceDate`.
- */
-export function emptyRangeError(referenceDate: string): RangeError {
-  return optionError('referenceDate', referenceDate, 'leaves no date in range');
-}
-
 /** A random date between two day numbers, both inclusive, one draw. */
 export function drawDate(random: Random, fromDay: number, toDay: number, referenceDate: string): string {
   if (fromDay > toDay) {
-    throw emptyRangeError(referenceDate);
+    throw referenceDateBeforeRange(referenceDate);
   }
   return fromDayNumber(random.int(fromDay, toDay));
 }
@@ -77,6 +70,9 @@ export function drawDate(random: Random, fromDay: number, toDay: number, referen
 /** A random date of `range`, cut at `referenceDate` (amendment A3: upper bound = min(end, referenceDate)). */
 export function drawDateUpTo(random: Random, range: DateRange, context: IdentifierContext): string {
   const toDay = Math.min(toDayNumber(range.to), toDayNumber(context.referenceDate));
+  if (toDay < toDayNumber(range.from)) {
+    throw referenceDateBeforeRange(context.referenceDate, range.from);
+  }
   return drawDate(random, toDayNumber(range.from), toDay, context.referenceDate);
 }
 

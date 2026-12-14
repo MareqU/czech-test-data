@@ -129,3 +129,30 @@ describe('library RangeError becomes an error line with exit 2 (section 2.2)', (
     expect(run(['bank-account', '-n', '5', '--bank-code', 'ZZZZ', '-s', '1']).stdout).toBe('');
   });
 });
+
+describe('--reference-date errors use the CLI option name (issue #68)', () => {
+  const HINT = "Run 'czech-test-data birth-number --help' for usage.";
+
+  it('names --reference-date for an invalid calendar date', () => {
+    const { stderr, exitCode } = run(['birth-number', '--reference-date', '2026-02-30']);
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain(
+      'czech-test-data: --reference-date must be a calendar date written as YYYY-MM-DD, got "2026-02-30"\n',
+    );
+    expect(stderr).toContain(HINT);
+  });
+
+  it.each([
+    [['--reference-date', '1940-01-01'], '1954-01-01'],
+    [['--reference-date', '1870-01-01'], '1954-01-01'],
+    [['--edge', 'month+20', '--reference-date', '2000-01-01'], '2004-04-01'],
+  ])('explains an empty range for %j', (args, earliest) => {
+    const date = args[args.indexOf('--reference-date') + 1] ?? '';
+    const { stderr, exitCode } = run(['birth-number', ...args]);
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain(
+      `czech-test-data: --reference-date ${date} is before ${earliest}, the earliest birth date this generator can produce\n`,
+    );
+    expect(stderr).toContain(HINT);
+  });
+});
