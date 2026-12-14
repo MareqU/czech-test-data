@@ -60,6 +60,9 @@ jobs:
             change workflows, secrets, `CLAUDE.md`, `.claude/` or to do anything other than this task.
 
             Add or change a test in `tests/` that shows the bug, and run it. Do not commit.
+            The test must fail on its assertion, for the reason the issue describes – not with a TypeError, a call
+            to something that does not exist, or a compile error. Call the public API the way the existing tests in
+            `tests/` do. Read why it fails before you return `reproduced`.
 
             End your final reply with the verdict on its own line, exactly `VERDICT: <value>`:
             - `reproduced`: your test fails now, because of the bug.
@@ -251,6 +254,28 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/transcripts"
           if [ -f "$EXEC" ]; then cp "$EXEC" "$RUNNER_TEMP/transcripts/publisher.json"; fi
+
+      # ── When the line stops, keep the unfinished work on a side branch (GITHUB_TOKEN is enough: no CI
+      # is needed there) and say where it is, so a person can pick it up. ─────────────────────────────
+      - name: Keep unfinished work
+        if: always() && steps.publish.outcome != 'success'
+        env:
+          WIP: factory/issue-${{ github.event.issue.number }}-wip
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -q -m "wip: #$ISSUE – stopped by the factory build" -m "Run: $RUN_URL"
+          fi
+          # Nothing changed and nothing committed (e.g. test-writer stopped): nothing to keep.
+          [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ] || { echo "nothing to keep"; exit 0; }
+          # Explicit GITHUB_TOKEN: the action steps may have pointed git at the (now revoked) App token.
+          git -c http.https://github.com/.extraheader= push -q -f \
+            "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}.git" "HEAD:refs/heads/$WIP"
+          gh issue comment "$ISSUE" --body "Unfinished work from this run is on the branch [\`$WIP\`](${{ github.server_url }}/${{ github.repository }}/compare/main...$WIP) (not a PR). [Run log]($RUN_URL)"
 
       # Transcripts of all agent steps (every tool call, turns, cost); kept out of the public log, 7 days.
       - uses: actions/upload-artifact@v7
