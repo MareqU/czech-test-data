@@ -258,12 +258,17 @@ jobs:
       # ── When the line stops, keep the unfinished work on a side branch (GITHUB_TOKEN is enough: no CI
       # is needed there) and say where it is, so a person can pick it up. ─────────────────────────────
       - name: Keep unfinished work
-        if: always() && steps.publish.outcome != 'success'
+        # Not `steps.publish.outcome`: the publisher step succeeds even when its push or `gh pr create` failed.
+        if: always()
         env:
           WIP: factory/issue-${{ github.event.issue.number }}-wip
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
+          # The line got all the way: the PR exists.
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number -q '.[].number')" ]; then
+            echo "PR is open, nothing to keep"; exit 0
+          fi
           if [ -n "$(git status --porcelain)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

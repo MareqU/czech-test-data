@@ -37,11 +37,11 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0 # the diff against the base
+      # Node only for the agent-scope hook (.ts runs natively on 24). No `npm ci`: the reviewer runs no code
+      # from the PR (CI does that), so the PR's install scripts never run next to the review token.
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
 
       # On `pull_request` the checkout is the PR branch, so a PR could rewrite the reviewer's own
       # instructions. Every file that configures Claude Code (.claude/, any CLAUDE.md or CLAUDE.local.md,
@@ -73,6 +73,8 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Factory PRs are opened by the Claude App (claude[bot]); without this the action refuses the bot.
+          allowed_bots: claude
           prompt: |
             Review pull request #${{ github.event.pull_request.number }}.
 
@@ -87,7 +89,7 @@ jobs:
           claude_args: |
             --agent pr-reviewer
             --max-turns 40
-            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(npm test),Bash(npx vitest run:*),Bash(npm run build),Bash(npm run size)"
+            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
 
       - name: Review in the PR
         if: steps.config.outputs.ready == 'yes'
