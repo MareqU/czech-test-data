@@ -47,20 +47,31 @@ function dispatch(args: readonly string[], stdin: string | undefined): CliResult
   const parsed = parse(args);
   if (parsed.given.has('version')) return out(`${pkg.version}\n`);
   const [command, ...rest] = parsed.positionals;
-  return command === 'validate' ? validateCommand(rest, parsed, stdin) : generateCommand(command, rest, parsed);
+  try {
+    return command === 'validate' ? validateCommand(rest, parsed, stdin) : generateCommand(command, rest, parsed);
+  } catch (error) {
+    if (error instanceof RangeError) throw new UsageError(cliMessage(error, parsed));
+    throw error;
+  }
 }
 
 // The library names `referenceDate`; a CLI user knows `--reference-date`. The message is built from the error's
-// data (`option`, `earliest`), never by rewriting the library text (issue #68).
-function cliMessage(error: RangeError, args: readonly string[]): string {
-  const { option, earliest } = error as RangeError & { readonly option?: unknown; readonly earliest?: unknown };
-  if (option !== 'referenceDate') return error.message;
-  const flag = args.findIndex((arg) => arg === '--reference-date' || arg.startsWith('--reference-date='));
-  const given = args[flag] ?? '';
-  const date = given.includes('=') ? given.slice(given.indexOf('=') + 1) : (args[flag + 1] ?? '');
-  return typeof earliest === 'string'
-    ? `--reference-date ${date} is before ${earliest}, the earliest birth date this generator can produce`
-    : `--reference-date must be a calendar date written as YYYY-MM-DD, got ${JSON.stringify(date)}`;
+// data (`option`, `kind`, `earliest`, `latest`), never by rewriting the library text (issue #68). `date` is the
+// value `parseArgs` produced for `--reference-date`.
+function cliMessage(error: RangeError, parsed: Parsed): string {
+  const { option, kind, earliest, latest } = error as RangeError & Readonly<Record<string, unknown>>;
+  const given = parsed.given.get('reference-date');
+  if (option !== 'referenceDate' || typeof given !== 'string') return error.message;
+  const flag = `--reference-date ${given}`;
+  if (kind === 'beforeRange' && typeof earliest === 'string') {
+    return `${flag} is before ${earliest}, the earliest birth date this generator can produce`;
+  }
+  if (kind === 'afterRange' && typeof latest === 'string') {
+    return `${flag} is on or after ${latest}, the latest date for --invalid futureDate`;
+  }
+  return kind === 'invalidDate'
+    ? `--reference-date must be a calendar date written as YYYY-MM-DD, got ${JSON.stringify(given)}`
+    : error.message;
 }
 
 /**
@@ -76,9 +87,8 @@ export function run(args: readonly string[], stdin?: string): CliResult {
   } catch (error) {
     if (!(error instanceof UsageError || error instanceof RangeError)) throw error;
     const entry = target(args);
-    const message = error instanceof UsageError ? error.message : cliMessage(error, args);
     const hint = `Run 'czech-test-data${entry === undefined ? '' : ` ${entry.id}`} --help' for usage.`;
-    return { stdout: '', stderr: `czech-test-data: ${message}\n${hint}\n`, exitCode: 2 };
+    return { stdout: '', stderr: `czech-test-data: ${error.message}\n${hint}\n`, exitCode: 2 };
   }
 }
 

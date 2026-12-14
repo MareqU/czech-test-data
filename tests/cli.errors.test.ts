@@ -130,6 +130,22 @@ describe('library RangeError becomes an error line with exit 2 (section 2.2)', (
   });
 });
 
+describe('--invalid futureDate past its range (issue #68)', () => {
+  it.each(['2060-01-01', '2053-12-31'])('names --reference-date %s and the latest date', (date) => {
+    const { stderr, exitCode } = run(['birth-number', '--invalid', 'futureDate', '--reference-date', date]);
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain(
+      `czech-test-data: --reference-date ${date} is on or after 2053-12-31, the latest date for --invalid futureDate\n`,
+    );
+    expect(stderr).toContain("Run 'czech-test-data birth-number --help' for usage.");
+  });
+
+  it('uses the last value of a repeated --reference-date', () => {
+    const { stderr } = run(['birth-number', '--reference-date=2000-01-01', '--reference-date', '1940-01-01']);
+    expect(stderr).toContain('--reference-date 1940-01-01 is before 1954-01-01');
+  });
+});
+
 describe('--reference-date errors use the CLI option name (issue #68)', () => {
   const HINT = "Run 'czech-test-data birth-number --help' for usage.";
 

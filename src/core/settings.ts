@@ -29,26 +29,35 @@ export function todayUtc(): string {
 /**
  * A `RangeError` that also carries the facts as data, so callers (the CLI) need not parse the message.
  *
- * `option` is the library option at fault, e.g. `'referenceDate'`; `earliest` is set only for an empty date
- * range: the first date of the range, `YYYY-MM-DD`.
+ * `option` is the library option at fault, `'referenceDate'`. `kind` says what is wrong with it: `'invalidDate'`
+ * (not a calendar date), `'beforeRange'` (the range starts after it; `earliest` is the first date of the range)
+ * or `'afterRange'` (the range ends before it; `latest` is the last date of the range). Dates are `YYYY-MM-DD`.
  */
 export interface OptionRangeError extends RangeError {
   readonly option: string;
+  readonly kind: 'invalidDate' | 'beforeRange' | 'afterRange';
   readonly earliest?: string;
+  readonly latest?: string;
 }
 
-/** Builds an {@link OptionRangeError}; `earliest` is only set for an empty range. */
-function optionRangeError(message: string, option: string, earliest?: string): OptionRangeError {
-  return Object.assign(new RangeError(message), earliest === undefined ? { option } : { option, earliest });
+function optionRangeError(
+  message: string,
+  kind: OptionRangeError['kind'],
+  bound?: { readonly earliest: string } | { readonly latest: string },
+): OptionRangeError {
+  return Object.assign(new RangeError(message), { option: 'referenceDate', kind, ...bound });
 }
 
-/**
- * The error for a date range that `referenceDate` leaves empty. With `earliest` (the first date of the range)
- * the range lies after `referenceDate`; without it the range lies before it.
- */
-export function referenceDateBeforeRange(referenceDate: string, earliest?: string): OptionRangeError {
-  const reason = earliest === undefined ? 'leaves no date in range' : `before ${earliest}, the earliest date in range`;
-  return optionRangeError(`referenceDate ${JSON.stringify(referenceDate)}: ${reason}`, 'referenceDate', earliest);
+/** The error for a date range that starts after `referenceDate`; `earliest` is the first date of the range. */
+export function referenceDateBeforeRange(referenceDate: string, earliest: string): OptionRangeError {
+  const message = `referenceDate ${JSON.stringify(referenceDate)}: before ${earliest}, the earliest date in range`;
+  return optionRangeError(message, 'beforeRange', { earliest });
+}
+
+/** The error for a date range that ends before `referenceDate`; `latest` is the last date of the range. */
+export function referenceDateAfterRange(referenceDate: string, latest: string): OptionRangeError {
+  const message = `referenceDate ${JSON.stringify(referenceDate)}: on or after ${latest}, the latest date in range`;
+  return optionRangeError(message, 'afterRange', { latest });
 }
 
 /**
@@ -63,7 +72,7 @@ export function resolveReferenceDate(referenceDate: string | undefined): string 
   if (!isCalendarDate(referenceDate)) {
     throw optionRangeError(
       `referenceDate must be a calendar date written as YYYY-MM-DD, got ${JSON.stringify(referenceDate)}`,
-      'referenceDate',
+      'invalidDate',
     );
   }
   return referenceDate;

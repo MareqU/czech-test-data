@@ -56,7 +56,7 @@ function leapDay(random: Random, context: IdentifierContext): string {
   const lastDay = toDayNumber(context.referenceDate);
   const leapDays = LEAP_DAYS.filter((date) => toDayNumber(date) <= lastDay);
   if (leapDays.length === 0) {
-    throw referenceDateBeforeRange(context.referenceDate, '1904-02-29');
+    throw referenceDateBeforeRange(context.referenceDate, LEAP_DAYS[0] ?? '');
   }
   return formatBirthNumber(random, random.pick(leapDays), drawGenderOffset(random));
 }

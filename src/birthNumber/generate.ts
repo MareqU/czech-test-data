@@ -59,11 +59,8 @@ export function optionError(name: string, value: unknown, expected: string): Ran
   return new RangeError(`${name} ${JSON.stringify(value)}: ${expected}`);
 }
 
-/** A random date between two day numbers, both inclusive, one draw. */
-export function drawDate(random: Random, fromDay: number, toDay: number, referenceDate: string): string {
-  if (fromDay > toDay) {
-    throw referenceDateBeforeRange(referenceDate);
-  }
+/** A random date between two day numbers, both inclusive, one draw; the range must not be empty. */
+export function drawDate(random: Random, fromDay: number, toDay: number): string {
   return fromDayNumber(random.int(fromDay, toDay));
 }
 
@@ -73,7 +70,7 @@ export function drawDateUpTo(random: Random, range: DateRange, context: Identifi
   if (toDay < toDayNumber(range.from)) {
     throw referenceDateBeforeRange(context.referenceDate, range.from);
   }
-  return drawDate(random, toDayNumber(range.from), toDay, context.referenceDate);
+  return drawDate(random, toDayNumber(range.from), toDay);
 }
 
 function monthOffsetOf(gender: BirthNumberGender): number {
