@@ -27,6 +27,40 @@ export function todayUtc(): string {
 }
 
 /**
+ * A `RangeError` that also carries the facts as data, so callers (the CLI) need not parse the message.
+ *
+ * `option` is the library option at fault, `'referenceDate'`. `kind` says what is wrong with it: `'invalidDate'`
+ * (not a calendar date), `'beforeRange'` (the range starts after it; `earliest` is the first date of the range)
+ * or `'afterRange'` (the range ends before it; `latest` is the last date of the range). Dates are `YYYY-MM-DD`.
+ */
+export interface OptionRangeError extends RangeError {
+  readonly option: string;
+  readonly kind: 'invalidDate' | 'beforeRange' | 'afterRange';
+  readonly earliest?: string;
+  readonly latest?: string;
+}
+
+function optionRangeError(
+  message: string,
+  kind: OptionRangeError['kind'],
+  bound?: { readonly earliest: string } | { readonly latest: string },
+): OptionRangeError {
+  return Object.assign(new RangeError(message), { option: 'referenceDate', kind, ...bound });
+}
+
+/** The error for a date range that starts after `referenceDate`; `earliest` is the first date of the range. */
+export function referenceDateBeforeRange(referenceDate: string, earliest: string): OptionRangeError {
+  const message = `referenceDate ${JSON.stringify(referenceDate)}: before ${earliest}, the earliest date in range`;
+  return optionRangeError(message, 'beforeRange', { earliest });
+}
+
+/** The error for a date range that ends before `referenceDate`; `latest` is the last date of the range. */
+export function referenceDateAfterRange(referenceDate: string, latest: string): OptionRangeError {
+  const message = `referenceDate ${JSON.stringify(referenceDate)}: on or after ${latest}, the latest date in range`;
+  return optionRangeError(message, 'afterRange', { latest });
+}
+
+/**
  * Checks a `referenceDate` option, or defaults it to {@link todayUtc} when omitted.
  *
  * @throws RangeError naming `referenceDate` if it is not a real calendar date written as `YYYY-MM-DD`.
@@ -36,8 +70,9 @@ export function resolveReferenceDate(referenceDate: string | undefined): string 
     return todayUtc();
   }
   if (!isCalendarDate(referenceDate)) {
-    throw new RangeError(
+    throw optionRangeError(
       `referenceDate must be a calendar date written as YYYY-MM-DD, got ${JSON.stringify(referenceDate)}`,
+      'invalidDate',
     );
   }
   return referenceDate;

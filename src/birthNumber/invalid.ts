@@ -3,6 +3,7 @@
 import { replaceDigitWithLetter } from '../core/letters.js';
 import { dateParts, daysInMonth, toDayNumber } from '../core/date.js';
 import type { Random } from '../core/random.js';
+import { referenceDateAfterRange } from '../core/settings.js';
 import type { IdentifierContext, IdentifierVariant } from '../core/types.js';
 import {
   drawCheckedEnding,
@@ -70,7 +71,10 @@ function letters(random: Random, context: IdentifierContext): string {
  */
 function futureDate(random: Random, context: IdentifierContext): string {
   const fromDay = Math.max(toDayNumber(FUTURE_RANGE.from), toDayNumber(context.referenceDate) + 1);
-  const date = drawDate(random, fromDay, toDayNumber(FUTURE_RANGE.to), context.referenceDate);
+  if (fromDay > toDayNumber(FUTURE_RANGE.to)) {
+    throw referenceDateAfterRange(context.referenceDate, FUTURE_RANGE.to);
+  }
+  const date = drawDate(random, fromDay, toDayNumber(FUTURE_RANGE.to));
   return formatBirthNumber(random, date, drawGenderOffset(random));
 }
 

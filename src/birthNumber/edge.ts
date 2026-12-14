@@ -1,5 +1,6 @@
 // Edge variants of the birth number (rodné číslo): valid but unusual – docs/rules/birthNumber.md section 4,
 // fixed date ranges of section 9 (amendment A3). Every value passes the validator; none has a zero ending.
+import { referenceDateBeforeRange } from '../core/settings.js';
 import { isLeapYear, pad, toDayNumber } from '../core/date.js';
 import type { Random } from '../core/random.js';
 import type { IdentifierContext, IdentifierVariant } from '../core/types.js';
@@ -8,7 +9,6 @@ import {
   drawCongruent,
   drawDateUpTo,
   drawGenderOffset,
-  emptyRangeError,
   formatBirthNumber,
   MONTH_OFFSETS,
   NINE_DIGIT_RANGE,
@@ -56,7 +56,7 @@ function leapDay(random: Random, context: IdentifierContext): string {
   const lastDay = toDayNumber(context.referenceDate);
   const leapDays = LEAP_DAYS.filter((date) => toDayNumber(date) <= lastDay);
   if (leapDays.length === 0) {
-    throw emptyRangeError(context.referenceDate);
+    throw referenceDateBeforeRange(context.referenceDate, LEAP_DAYS[0] ?? '');
   }
   return formatBirthNumber(random, random.pick(leapDays), drawGenderOffset(random));
 }
