@@ -1,12 +1,12 @@
 // Invalid variants of the birth number (rodné číslo) – docs/rules/birthNumber.md section 4 (one fault each)
 // and section 9 (date ranges). Each variant name is the reason code the validator returns for its values.
 import { replaceDigitWithLetter } from '../core/letters.js';
-import { dateParts, daysInMonth, toDayNumber } from '../core/date.js';
+import { dateParts, daysInMonth, fromDayNumber, toDayNumber } from '../core/date.js';
+import { referenceDateError } from '../core/settings.js';
 import type { Random } from '../core/random.js';
 import type { IdentifierContext, IdentifierVariant } from '../core/types.js';
 import {
   drawCheckedEnding,
-  drawDate,
   drawDateUpTo,
   drawGenderOffset,
   encodePrefix,
@@ -70,8 +70,10 @@ function letters(random: Random, context: IdentifierContext): string {
  */
 function futureDate(random: Random, context: IdentifierContext): string {
   const fromDay = Math.max(toDayNumber(FUTURE_RANGE.from), toDayNumber(context.referenceDate) + 1);
-  const date = drawDate(random, fromDay, toDayNumber(FUTURE_RANGE.to), context.referenceDate);
-  return formatBirthNumber(random, date, drawGenderOffset(random));
+  if (fromDay > toDayNumber(FUTURE_RANGE.to)) {
+    throw referenceDateError(context.referenceDate, ['latest', FUTURE_RANGE.to]);
+  }
+  return formatBirthNumber(random, fromDayNumber(random.int(fromDay, toDayNumber(FUTURE_RANGE.to))), drawGenderOffset(random));
 }
 
 /** Invalid variants by name; each value has exactly one fault. */
