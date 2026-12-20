@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDic } from '../src/dic/index.js';
 import { run } from '../src/cli/run.js';
+import { IDENTIFIERS, REFERENCE_DATE, SEED } from './support/cli.js';
 
 const GENERAL_HINT = "Run 'czech-test-data --help' for usage.";
 
@@ -142,5 +143,70 @@ describe('library RangeError becomes an error line with exit 2 (section 2.2)', (
 
   it('prints nothing on stdout even when the error comes after earlier values (all generated first)', () => {
     expect(run(['bank-account', '-n', '5', '--bank-code', 'ZZZZ', '-s', '1']).stdout).toBe('');
+  });
+});
+
+describe('unknown --edge / --invalid variant is checked by the CLI itself (section 2.1)', () => {
+  const HINT = (id: string): string => `Run 'czech-test-data ${id} --help' for usage.`;
+  const expectUsageError = (args: string[], id: string, message: string): void => {
+    const { stdout, stderr, exitCode } = run(args);
+    expect(exitCode).toBe(2);
+    expect(stdout).toBe('');
+    const lines = stderr.split('\n');
+    expect(lines[0]).toBe(`czech-test-data: ${message}`);
+    expect(lines[1]).toBe(HINT(id));
+  };
+
+  it.each([
+    [
+      ['ico', '--edge', 'nope'],
+      'ico',
+      'unknown edge variant: nope (use leadingZeros, checkDigitZero, checkDigitOne, all or random)',
+    ],
+    [
+      ['ico', '--invalid', 'nope'],
+      'ico',
+      'unknown invalid variant: nope (use badChecksum, wrongLength, letters, all or random)',
+    ],
+    [
+      ['birth-number', '--edge', 'nope'],
+      'birth-number',
+      'unknown edge variant: nope (use pre1954, mod11Exception, month+20, month+70, leapDay, withoutSlash, all or random)',
+    ],
+  ])('%j', (args, id, message) => {
+    expectUsageError(args, id, message);
+  });
+
+  it.each(IDENTIFIERS.flatMap((entry) => (['edge', 'invalid'] as const).map((kind) => [entry, kind] as const)))(
+    'lists the generator variants of $id for --%s',
+    (entry, kind) => {
+      const generator = entry.create({ seed: SEED, referenceDate: REFERENCE_DATE });
+      const names = kind === 'edge' ? generator.edgeVariants : generator.invalidVariants;
+      expectUsageError(
+        [entry.id, `--${kind}`, 'nope'],
+        entry.id,
+        `unknown ${kind} variant: nope (use ${names.join(', ')}, all or random)`,
+      );
+    },
+  );
+
+  it.each(['toString', '__proto__'])('treats the inherited name %s as unknown', (name) => {
+    expectUsageError(
+      ['ico', '--edge', name],
+      'ico',
+      `unknown edge variant: ${name} (use leadingZeros, checkDigitZero, checkDigitOne, all or random)`,
+    );
+  });
+
+  it('still reports a bad --format first', () => {
+    expectUsageError(['ico', '--edge', 'nope', '--format', 'xml'], 'ico', 'unknown format: xml (use text, json or csv)');
+  });
+
+  it('reports an unknown variant before a --reference-date outside the range', () => {
+    expectUsageError(
+      ['birth-number', '--edge', 'nope', '--reference-date', '1900-01-01'],
+      'birth-number',
+      'unknown edge variant: nope (use pre1954, mod11Exception, month+20, month+70, leapDay, withoutSlash, all or random)',
+    );
   });
 });
