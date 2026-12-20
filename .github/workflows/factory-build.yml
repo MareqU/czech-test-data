@@ -66,6 +66,9 @@ jobs:
             If the issue lists tests (e.g. a "Tests" section), write every one of them – the implementer may not
             change `tests/`, so a test you leave out is never written. Tests that already pass belong in too; at
             least one must fail. If you cannot write all of them, return `stop` and say which and why.
+            Your tests must also pass `npm run typecheck` against the current code (vitest does not check types,
+            and the implementer cannot fix them). Use only API that exists today; read data the fix will add to an
+            existing object with bracket access (`error['option']`), as `noPropertyAccessFromIndexSignature` requires.
 
             End your final reply with the verdict on its own line, exactly `VERDICT: <value>`:
             - `reproduced`: your test fails now, because of the bug.
@@ -77,7 +80,7 @@ jobs:
           claude_args: |
             --agent test-writer
             --max-turns 30
-            --allowedTools "Bash(gh issue view:*),Bash(git status),Bash(git diff:*),Bash(npm test),Bash(npx vitest run:*),Bash(npx eslint:*)"
+            --allowedTools "Bash(gh issue view:*),Bash(git status),Bash(git diff:*),Bash(npm test),Bash(npx vitest run:*),Bash(npx eslint:*),Bash(npm run typecheck)"
 
       # ── Gate 1: did the test-writer do what it says? ────────────────────────────────────────
       - name: Gate 1 – tests
@@ -115,6 +118,9 @@ jobs:
 
           # Fingerprint of tests/ – gate 2 checks the implementer did not touch it.
           git add -N tests && git diff -- tests | sha256sum > "$RUNNER_TEMP/tests.sha"
+
+          # vitest does not check types, and the implementer may not touch tests/: check them here.
+          npm run typecheck || stop "the test-writer's tests fail npm run typecheck" fail
 
           if npx vitest run $test_files --reporter=dot; then passed=yes; else passed=no; fi
           case "$verdict/$passed" in
