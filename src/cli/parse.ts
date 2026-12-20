@@ -65,6 +65,19 @@ function joinNegativeNumbers(args: readonly string[]): string[] {
   return out;
 }
 
+// Node's wording of parseArgs errors, said in the CLI's own words. The "unknown option" text ends with an
+// unbalanced quote and a hint about positionals that does not apply here. "Ambiguous" means the next argument
+// starts with a dash, which no valid value does, so it is a missing value.
+function translate(message: string): string {
+  const unknown = /^Unknown option '(.+?)'\. To specify a positional/u.exec(message);
+  if (unknown) return `unknown option ${unknown[1] ?? ''}`;
+  const value = /^Option '(?:-(\w)|(?:-\w, )?--([\w-]+))(?: <value>)?' (argument missing|argument is ambiguous|does not take an argument)/u.exec(message);
+  if (!value) return message;
+  // Node names the option as typed: a short one alone, so map it back to the long name.
+  const long = value[2] ?? Object.entries(OPTIONS).find(([, o]) => 'short' in o && o.short === value[1])?.[0] ?? '';
+  return `option --${long} ${value[3] === 'does not take an argument' ? 'takes no value' : 'needs a value'}`;
+}
+
 /** Parses arguments strictly; each option may be given at most once. */
 export function parse(args: readonly string[]): Parsed {
   let result;
@@ -72,9 +85,7 @@ export function parse(args: readonly string[]): Parsed {
     result = parseArgs({ args: joinNegativeNumbers(args), options: OPTIONS, allowPositionals: true, strict: true, tokens: true });
   } catch (error) {
     if (!(error instanceof Error)) throw error;
-    // Node's text for this error ends with an unbalanced quote and a hint about positionals that does not apply here.
-    const unknown = /^Unknown option '(.+?)'\. To specify a positional/u.exec(error.message);
-    throw new UsageError(unknown ? `unknown option ${unknown[1] ?? ''}` : error.message);
+    throw new UsageError(translate(error.message));
   }
   const given = new Map<string, string | true>();
   for (const token of result.tokens) {
