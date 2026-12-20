@@ -37,6 +37,13 @@ czech-test-data --version | -v                      package version
 - `--edge` and `--invalid` are mutually exclusive.
 - Variant `random` = the API call without a name (`edge()` / `invalid()`), the library picks the variant.
 - Variant `all` = every variant of that kind, in definition order (`edgeVariants` / `invalidVariants`).
+- An unknown variant name is a usage error the CLI checks itself (decided 2026-12-20): a name that is not `all`,
+  `random` or one of the generator's own `edgeVariants` / `invalidVariants` prints
+  `unknown edge variant: nope (use leadingZeros, checkDigitZero, checkDigitOne, all or random)` (`invalid` for
+  `--invalid`): the names in definition order joined with `, `, then `, all or random`. The library is not called
+  with an unknown name. The order of checks does not change: `--format`, `--count`, `--seed` and a malformed
+  `--reference-date` still win over an unknown variant, and an unknown variant still wins over a `--reference-date`
+  outside the generator's range (that error only comes when values are generated).
 
 ### 2.2 Generator options (valid values only)
 
@@ -157,6 +164,8 @@ Shell completion, colours, `--output FILE`, config files, NDJSON, `--list` comma
   printed with a message the CLI builds from the error's data (`earliest`, `latest`) and the parsed
   `--reference-date` value, e.g. `--reference-date 1940-01-01 is before 1954-01-01, the earliest birth date this
   generator can produce`. The CLI never parses or rewrites the library text. Same hint line, exit 2.
+  Second exception (2026-12-20): an unknown `--edge` / `--invalid` variant is checked by the CLI (section 2.1), so the
+  library's `Unknown … variant` message is never printed.
 
 ## Decisions (approved 2026-10-12: every recommendation below was accepted, alternatives rejected)
 
