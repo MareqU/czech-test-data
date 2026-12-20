@@ -3,6 +3,7 @@
 // (https://www.zakonyprolidi.cz/cs/2000-133). The helpers below are shared with the validator and with the
 // edge and invalid variants.
 import { dateParts, fromDayNumber, isCalendarDate, pad, toDayNumber } from '../core/date.js';
+import { referenceDateError } from '../core/settings.js';
 import type { Random } from '../core/random.js';
 import type { IdentifierContext } from '../core/types.js';
 
@@ -58,18 +59,10 @@ export function optionError(name: string, value: unknown, expected: string): Ran
   return new RangeError(`${name} ${JSON.stringify(value)}: ${expected}`);
 }
 
-/**
- * The error for a fixed range that `referenceDate` leaves empty (amendment A3; birthNumber rules section 9).
- * A fixed range is never empty on its own, so the error names `referenceDate`.
- */
-export function emptyRangeError(referenceDate: string): RangeError {
-  return optionError('referenceDate', referenceDate, 'leaves no date in range');
-}
-
 /** A random date between two day numbers, both inclusive, one draw. */
-export function drawDate(random: Random, fromDay: number, toDay: number, referenceDate: string): string {
+function drawDate(random: Random, fromDay: number, toDay: number, referenceDate: string): string {
   if (fromDay > toDay) {
-    throw emptyRangeError(referenceDate);
+    throw referenceDateError(referenceDate, ['earliest', fromDayNumber(fromDay)]);
   }
   return fromDayNumber(random.int(fromDay, toDay));
 }

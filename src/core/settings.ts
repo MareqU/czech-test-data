@@ -27,6 +27,27 @@ export function todayUtc(): string {
 }
 
 /**
+ * `RangeError` for a `referenceDate` the call cannot use. The facts are data, so callers (the CLI) need not
+ * parse the text: `option` is always `'referenceDate'`; `earliest` is the first date of the range when
+ * `referenceDate` is before it, `latest` the last date when `referenceDate` is on or after it. An invalid date
+ * has neither.
+ *
+ * @param referenceDate - The rejected value.
+ * @param bound - The violated end of the range: `['earliest' | 'latest', 'YYYY-MM-DD']`; omit for an invalid date.
+ */
+export function referenceDateError(
+  referenceDate: string,
+  bound?: readonly ['earliest' | 'latest', string],
+): RangeError & { readonly option: 'referenceDate'; readonly earliest?: string; readonly latest?: string } {
+  const value = JSON.stringify(referenceDate);
+  const message =
+    bound === undefined
+      ? `referenceDate must be a calendar date written as YYYY-MM-DD, got ${value}`
+      : `referenceDate ${value}: ${bound[0] === 'earliest' ? 'before' : 'on or after'} ${bound[1]}, the ${bound[0]} date in range`;
+  return Object.assign(new RangeError(message), { option: 'referenceDate' as const }, bound && { [bound[0]]: bound[1] });
+}
+
+/**
  * Checks a `referenceDate` option, or defaults it to {@link todayUtc} when omitted.
  *
  * @throws RangeError naming `referenceDate` if it is not a real calendar date written as `YYYY-MM-DD`.
@@ -36,9 +57,7 @@ export function resolveReferenceDate(referenceDate: string | undefined): string 
     return todayUtc();
   }
   if (!isCalendarDate(referenceDate)) {
-    throw new RangeError(
-      `referenceDate must be a calendar date written as YYYY-MM-DD, got ${JSON.stringify(referenceDate)}`,
-    );
+    throw referenceDateError(referenceDate);
   }
   return referenceDate;
 }
