@@ -54,6 +54,7 @@ czech-test-data --version | -v                      package version
 - An option the identifier does not have, or a generator option together with `--edge`/`--invalid`: usage error.
 - Values and combinations are checked by the library only (e.g. `--from ico --gender male`, unknown bank code);
   its `RangeError` message is printed as an error (section 5). The CLI does not duplicate those checks.
+  Exception: a `referenceDate` error is worded with the CLI flag name (section 5, issue #68).
 
 ### 2.3 Determinism
 
@@ -152,6 +153,10 @@ Shell completion, colours, `--output FILE`, config files, NDJSON, `--list` comma
   stand anywhere, also before `validate`), false for `--help`/`--version` and for any usage error. `src/cli.ts` reads
   stdin only when it returns true (and stdin is not a TTY).
 - A library `RangeError` prints `czech-test-data: <its message>` plus the identifier hint line, exit 2.
+  Exception (issue #68, decided 2026-12-12 and 2026-12-14): a `RangeError` whose `option` is `referenceDate` is
+  printed with a message the CLI builds from the error's data (`earliest`, `latest`) and the parsed
+  `--reference-date` value, e.g. `--reference-date 1940-01-01 is before 1954-01-01, the earliest birth date this
+  generator can produce`. The CLI never parses or rewrites the library text. Same hint line, exit 2.
 
 ## Decisions (approved 2026-10-12: every recommendation below was accepted, alternatives rejected)
 
