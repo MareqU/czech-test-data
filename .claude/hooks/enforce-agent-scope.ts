@@ -17,6 +17,8 @@ const WRITE_SCOPE: Readonly<Record<string, readonly string[]>> = {
   reviewer: ['docs/reviews/'],
   // Factory review of a pull request: reports in the PR, writes nothing.
   'pr-reviewer': [],
+  // Factory spec check of an issue before the build line: reports in the issue, writes nothing.
+  'spec-reviewer': [],
 };
 
 // The implementer has Bash, so also catch shell writes to tests and rules (CLAUDE.md, workflow step 4).
