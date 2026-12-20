@@ -40,6 +40,46 @@ function variantRecords(generator: LooseGenerator, kind: 'edge' | 'invalid', cho
   );
 }
 
+// Own names only: `toString` or `__proto__` must not pass for a variant. The CLI checks this itself, because the
+// library's message does not know `all` and `random` (cli.md section 2.1).
+function checkVariant(generator: LooseGenerator, kind: 'edge' | 'invalid', choice: string | undefined): void {
+  if (choice === undefined || choice === 'all' || choice === 'random') return;
+  const names = kind === 'edge' ? generator.edgeVariants : generator.invalidVariants;
+  if (names.includes(choice)) return;
+  throw new UsageError(`unknown ${kind} variant: ${choice} (use ${names.join(', ')}, all or random)`);
+}
+
+interface Given {
+  readonly seed: number | undefined;
+  readonly referenceDate: string | undefined;
+  readonly edge: string | undefined;
+  readonly invalid: string | undefined;
+}
+
+function createChecked(entry: CliIdentifier, given: Given): LooseGenerator {
+  const { seed, referenceDate, edge, invalid } = given;
+  const check = (generator: LooseGenerator): void => {
+    checkVariant(generator, 'edge', edge);
+    checkVariant(generator, 'invalid', invalid);
+  };
+  let generator: LooseGenerator;
+  try {
+    generator = entry.create({
+      ...(seed === undefined ? {} : { seed }),
+      ...(referenceDate === undefined ? {} : { referenceDate }),
+    });
+  } catch (error) {
+    // An unknown variant wins over a reference date outside the range, but not over a malformed one.
+    const { earliest, latest } = error as Partial<Record<string, unknown>>;
+    if (error instanceof RangeError && (typeof earliest === 'string' || typeof latest === 'string')) {
+      check(entry.create({}));
+    }
+    throw error;
+  }
+  check(generator);
+  return generator;
+}
+
 function checkCombination(entry: CliIdentifier, parsed: Parsed, options: GeneratorOptions): void {
   allowOnly(parsed, [...GENERATE_COMMON, ...Object.keys(entry.options)], `for ${entry.id}`);
   const hasVariant = parsed.given.has('edge') || parsed.given.has('invalid');
@@ -57,12 +97,9 @@ export function generate(entry: CliIdentifier, parsed: Parsed): CliResult {
   const count = countOf(parsed);
   const seed = seedOf(parsed);
   const referenceDate = stringOption(parsed, 'reference-date');
-  const generator = entry.create({
-    ...(seed === undefined ? {} : { seed }),
-    ...(referenceDate === undefined ? {} : { referenceDate }),
-  });
   const edge = stringOption(parsed, 'edge');
   const invalid = stringOption(parsed, 'invalid');
+  const generator = createChecked(entry, { seed, referenceDate, edge, invalid });
   const hasOptions = Object.keys(options).length > 0;
   let records: GeneratedRecord[];
   if (edge !== undefined) records = variantRecords(generator, 'edge', edge, count);
