@@ -27,17 +27,53 @@ export function todayUtc(): string {
 }
 
 /**
+ * A `RangeError` that names the option it is about as data, so a front end (the CLI) can build its own message
+ * without parsing the text. Exactly one of `invalid`, `earliest` and `latest` is set for `referenceDate`.
+ */
+export interface OptionRangeError extends RangeError {
+  /** The library option name, e.g. `'referenceDate'`. */
+  readonly option: string;
+  /** `true` when the value is not a calendar date `YYYY-MM-DD`. */
+  readonly invalid?: true;
+  /** The first date of the range that the option leaves empty (`YYYY-MM-DD`), when the option is before it. */
+  readonly earliest?: string;
+  /** The last date of the range that the option leaves empty (`YYYY-MM-DD`), when the option is on or after it. */
+  readonly latest?: string;
+}
+
+/** Whether `error` is an {@link OptionRangeError}. */
+export function isOptionRangeError(error: unknown): error is OptionRangeError {
+  return error instanceof RangeError && typeof (error as Partial<OptionRangeError>).option === 'string';
+}
+
+/** What a `referenceDate` leaves empty: the range starts at `earliest`, or ends at `latest`. */
+export type EmptyRange = { readonly referenceDate: string } & (
+  | { readonly earliest: string; readonly latest?: never }
+  | { readonly latest: string; readonly earliest?: never }
+);
+
+/**
+ * The error for a date range that `referenceDate` leaves empty: it is before `earliest`, or on or after `latest`.
+ * The facts are data for front ends (the CLI builds its own message from them).
+ */
+export function emptyRangeError({ referenceDate, ...bound }: EmptyRange): OptionRangeError {
+  const text = bound.earliest === undefined ? `on or after ${bound.latest}, the latest` : `before ${bound.earliest}, the earliest`;
+  return Object.assign(new RangeError(`referenceDate "${referenceDate}": ${text} date in range`), { option: 'referenceDate', ...bound });
+}
+
+/**
  * Checks a `referenceDate` option, or defaults it to {@link todayUtc} when omitted.
  *
- * @throws RangeError naming `referenceDate` if it is not a real calendar date written as `YYYY-MM-DD`.
+ * @throws OptionRangeError naming `referenceDate` (`invalid: true`) if it is not a real calendar date written as `YYYY-MM-DD`.
  */
 export function resolveReferenceDate(referenceDate: string | undefined): string {
   if (referenceDate === undefined) {
     return todayUtc();
   }
   if (!isCalendarDate(referenceDate)) {
-    throw new RangeError(
-      `referenceDate must be a calendar date written as YYYY-MM-DD, got ${JSON.stringify(referenceDate)}`,
+    throw Object.assign(
+      new RangeError(`referenceDate must be a calendar date written as YYYY-MM-DD, got ${JSON.stringify(referenceDate)}`),
+      { option: 'referenceDate', invalid: true as const },
     );
   }
   return referenceDate;

@@ -70,7 +70,7 @@ function letters(random: Random, context: IdentifierContext): string {
  */
 function futureDate(random: Random, context: IdentifierContext): string {
   const fromDay = Math.max(toDayNumber(FUTURE_RANGE.from), toDayNumber(context.referenceDate) + 1);
-  const date = drawDate(random, fromDay, toDayNumber(FUTURE_RANGE.to), context.referenceDate);
+  const date = drawDate(random, fromDay, toDayNumber(FUTURE_RANGE.to), { ...context, latest: FUTURE_RANGE.to });
   return formatBirthNumber(random, date, drawGenderOffset(random));
 }
 

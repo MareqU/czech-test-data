@@ -5,6 +5,7 @@ import type { CliResult } from './commands.js';
 import { identifierHelp, topHelp } from './help.js';
 import { UsageError, parse } from './parse.js';
 import type { Parsed } from './parse.js';
+import { isOptionRangeError } from '../core/settings.js';
 import { IDENTIFIERS } from './table.js';
 import type { CliIdentifier } from './table.js';
 
@@ -50,6 +51,18 @@ function dispatch(args: readonly string[], stdin: string | undefined): CliResult
   return command === 'validate' ? validateCommand(rest, parsed, stdin) : generateCommand(command, rest, parsed);
 }
 
+// The library names its option; the CLI builds its own message from the data, never from the library text.
+function rangeMessage(error: Error, args: readonly string[]): string {
+  if (!isOptionRangeError(error) || error.option !== 'referenceDate') return error.message;
+  const flag = '--reference-date';
+  const given = args[args.indexOf(flag) + 1] ?? '';
+  if (error.invalid === true) return `${flag} must be a calendar date written as YYYY-MM-DD, got ${JSON.stringify(given)}`;
+  if (error.latest !== undefined) {
+    return `${flag} ${given} is on or after ${error.latest}, the latest date for --invalid futureDate`;
+  }
+  return `${flag} ${given} is before ${error.earliest ?? ''}, the earliest birth date this generator can produce`;
+}
+
 /**
  * Runs the CLI on `args` (without node and script) and returns what to print and the exit code:
  * 0 success, 1 `validate` found an invalid value, 2 usage error or a library `RangeError`.
@@ -64,7 +77,7 @@ export function run(args: readonly string[], stdin?: string): CliResult {
     if (!(error instanceof UsageError || error instanceof RangeError)) throw error;
     const entry = target(args);
     const hint = `Run 'czech-test-data${entry === undefined ? '' : ` ${entry.id}`} --help' for usage.`;
-    return { stdout: '', stderr: `czech-test-data: ${error.message}\n${hint}\n`, exitCode: 2 };
+    return { stdout: '', stderr: `czech-test-data: ${rangeMessage(error, args)}\n${hint}\n`, exitCode: 2 };
   }
 }
 

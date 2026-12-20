@@ -129,3 +129,28 @@ describe('library RangeError becomes an error line with exit 2 (section 2.2)', (
     expect(run(['bank-account', '-n', '5', '--bank-code', 'ZZZZ', '-s', '1']).stdout).toBe('');
   });
 });
+
+describe('--reference-date errors name the CLI flag (issue #68)', () => {
+  it.each([
+    [
+      ['birth-number', '--reference-date', '2026-02-30'],
+      '--reference-date must be a calendar date written as YYYY-MM-DD, got "2026-02-30"',
+    ],
+    [
+      ['birth-number', '--reference-date', '1940-01-01'],
+      '--reference-date 1940-01-01 is before 1954-01-01, the earliest birth date this generator can produce',
+    ],
+    [
+      ['birth-number', '--edge', 'month+20', '--reference-date', '2000-01-01'],
+      '--reference-date 2000-01-01 is before 2004-04-01, the earliest birth date this generator can produce',
+    ],
+    [
+      ['birth-number', '--invalid', 'futureDate', '--reference-date', '2053-12-31'],
+      '--reference-date 2053-12-31 is on or after 2053-12-31, the latest date for --invalid futureDate',
+    ],
+  ])('%j', (args, message) => {
+    const { stderr, exitCode } = run(args);
+    expect(exitCode).toBe(2);
+    expect(stderr.split('\n')[0]).toBe(`czech-test-data: ${message}`);
+  });
+});
