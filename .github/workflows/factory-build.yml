@@ -63,6 +63,9 @@ jobs:
             The test must fail on its assertion, for the reason the issue describes – not with a TypeError, a call
             to something that does not exist, or a compile error. Call the public API the way the existing tests in
             `tests/` do. Read why it fails before you return `reproduced`.
+            If the issue lists tests (e.g. a "Tests" section), write every one of them – the implementer may not
+            change `tests/`, so a test you leave out is never written. Tests that already pass belong in too; at
+            least one must fail. If you cannot write all of them, return `stop` and say which and why.
 
             End your final reply with the verdict on its own line, exactly `VERDICT: <value>`:
             - `reproduced`: your test fails now, because of the bug.
