@@ -5,6 +5,7 @@ import { createCz } from 'czech-test-data';
 import { IDENTIFIERS, infoOf } from './catalog.js';
 import type { IdentifierId } from './catalog.js';
 import { byId, copyText, downloadText, h } from './dom.js';
+import { wireFeedback } from './feedback.js';
 import { randomSeed } from './generate.js';
 import { buildKit, kitFileName, toCsv, toJson, toTsv } from './kit.js';
 import type { KitRow } from './kit.js';
@@ -113,4 +114,5 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')
     void copyText(byId(button.dataset.copy ?? '').textContent);
   });
 }
+wireFeedback();
 render();

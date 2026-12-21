@@ -1037,3 +1037,40 @@ body:not([data-id]) .wrap {
   color: var(--muted);
   max-width: 68ch;
 }
+
+/* Suggestion form at the end of every page */
+.feedback {
+  display: grid;
+  gap: 14px;
+  max-width: 68ch;
+}
+
+.feedback .button {
+  justify-self: start;
+}
+
+.feedback .button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.feedback .hint {
+  font-size: 0.88rem;
+}
+
+.feedback summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.feedback details p {
+  margin: 4px 0 0;
+}
+
+.feedback-status {
+  margin: 0;
+}
+
+.feedback-status:empty {
+  display: none;
+}

@@ -9,6 +9,7 @@ import type { Cell } from '../src/overview.js';
 import { czHtml } from '../src/typography.js';
 import { analyticsScript, UMAMI_WEBSITE_ID } from './analytics.js';
 import { ABOUT, HOME_ABOUT } from './about.js';
+import { feedbackSection } from './feedback.js';
 import type { About } from './about.js';
 import { dataPath, prerender, PRERENDER_SEED } from './prerender.js';
 import type { Prerendered } from './prerender.js';
@@ -83,7 +84,7 @@ function footer(root: string): string {
       <div class="wrap">
         <p class="foot-author">Vytvořil <a href="${AUTHOR.url}">${AUTHOR.name}</a>.</p>
         <p>Generování i ověřování běží ve vašem prohlížeči a hodnoty nikam neodesíláme. Anonymně počítáme jen návštěvy
-        a to, který generátor se používá.</p>
+        a to, který generátor se používá. Návrh z formuláře k nám odejde, až když ho sami pošlete.</p>
         <p>Data jsou jen pro testovací systémy: platné rodné číslo nebo telefon může patřit skutečnému člověku, tak na
         vygenerovaná čísla nevolejte.</p>
         <p>Pravidla podle oficiálních zdrojů (zákon o evidenci obyvatel, ČNB, ČTÚ, OTE, ENTSO-E),
@@ -105,6 +106,8 @@ function layout({ root, url, title, description, current, main, script, head = '
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(title)}</title>
     <meta name="description" content="${escapeHtml(description)}" />
+    <!-- The address carries the seed and options; other servers get only the origin. -->
+    <meta name="referrer" content="strict-origin" />
     <meta name="author" content="${AUTHOR.name}" />
     <link rel="canonical" href="${url}" />
     <meta property="og:type" content="website" />
@@ -124,6 +127,7 @@ function layout({ root, url, title, description, current, main, script, head = '
     ${header(root, current)}
     <main class="wrap">
 ${main}
+${feedbackSection(current?.slug ?? 'uvod')}
     </main>
     ${footer(root)}
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
