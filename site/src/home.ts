@@ -43,7 +43,7 @@ function renderTable(): void {
       const value = h('button', { type: 'button', class: 'cell-value', title: 'Kliknutím zkopírujete' }, h('code', {}, item.value || '—'));
       value.addEventListener('click', () => {
         if (item.value !== '') {
-          void copyText(item.value, `Zkopírováno: ${item.value}`);
+          void copyText(item.value, `Zkopírováno: ${item.value}`, { id: row.id, action: 'hodnota' });
         }
       });
       const title = item.title === '' ? [] : [h('span', { class: 'cell-title' }, cz(item.title))];
@@ -64,7 +64,7 @@ function renderKitSection(): void {
   byId('kit-title').textContent = `Sada pro ověření formuláře: ${infoOf(kitId).label}`;
   const outcome = buildKit(kitState(kitId));
   kitRows = 'error' in outcome ? [] : outcome.rows;
-  renderKit(byId('kit-rows'), kitRows);
+  renderKit(byId('kit-rows'), kitId, kitRows);
   // The values stay folded until asked for: the exports above are what most visitors want.
   byId('kit-toggle').textContent = `Zobrazit hodnoty (${String(kitRows.length)})`;
   const accept = kitRows.filter((row) => row.expected === 'přijmout').length;
@@ -89,21 +89,23 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-kit]'))
   });
 }
 byId('kit-copy').addEventListener('click', () => {
-  void copyText(toTsv(kitRows), `Tabulka zkopírována (${String(kitRows.length)} hodnot), vložte ji do Excelu nebo Jiry`);
+  if (kitId !== undefined) {
+    void copyText(toTsv(kitRows), `Tabulka zkopírována (${String(kitRows.length)} hodnot), vložte ji do Excelu nebo Jiry`, { id: kitId, action: 'sada' });
+  }
 });
 byId('kit-csv').addEventListener('click', () => {
   if (kitId !== undefined) {
-    downloadText(kitFileName(kitState(kitId), 'csv'), toCsv(kitRows), 'text/csv;charset=utf-8');
+    downloadText(kitFileName(kitState(kitId), 'csv'), toCsv(kitRows), 'text/csv;charset=utf-8', { id: kitId, action: 'sada' });
   }
 });
 byId('kit-json-copy').addEventListener('click', () => {
   if (kitId !== undefined) {
-    void copyText(toJson(kitState(kitId), kitRows), `JSON zkopírován (${String(kitRows.length)} případů)`);
+    void copyText(toJson(kitState(kitId), kitRows), `JSON zkopírován (${String(kitRows.length)} případů)`, { id: kitId, action: 'sada' });
   }
 });
 byId('kit-json').addEventListener('click', () => {
   if (kitId !== undefined) {
-    downloadText(kitFileName(kitState(kitId), 'json'), toJson(kitState(kitId), kitRows), 'application/json');
+    downloadText(kitFileName(kitState(kitId), 'json'), toJson(kitState(kitId), kitRows), 'application/json', { id: kitId, action: 'sada' });
   }
 });
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {

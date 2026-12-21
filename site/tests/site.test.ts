@@ -4,11 +4,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCz } from 'czech-test-data';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { analyticsScript } from '../build/analytics.js';
 import { ABOUT, HOME_ABOUT } from '../build/about.js';
 import { LLMS_COMMANDS, renderLlms } from '../build/llms.js';
 import { cellHtml, escapeHtml, renderPages, renderRobots, renderSitemap, SITE, USAGE } from '../build/pages.js';
 import { dataPath, prerender, PRERENDER_SEED, renderData } from '../build/prerender.js';
+import { trackUse } from '../src/analytics.js';
 import { IDENTIFIERS } from '../src/catalog.js';
 import { generateRows, validateLines } from '../src/generate.js';
 import type { Row } from '../src/generate.js';
@@ -593,5 +595,35 @@ describe('kit export safety', () => {
         }
       }
     }
+  });
+});
+
+describe('analytics', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('has no script without a website ID', () => {
+    expect(analyticsScript('', SITE)).toBe('');
+  });
+
+  it('counts only the real domain and leaves the query (seed, options) out', () => {
+    const script = analyticsScript('test-id', SITE);
+    expect(script).toContain('data-website-id="test-id"');
+    expect(script).toContain('data-domains="testovacidata.cz"');
+    expect(script).toContain('data-exclude-search="true"');
+  });
+
+  it('sends only the page slug and the action', () => {
+    const track = vi.fn();
+    vi.stubGlobal('umami', { track });
+    trackUse({ id: 'birthNumber', action: 'hodnota' });
+    expect(track.mock.calls).toEqual([['generator_pouzit', { typ: 'rodne-cislo', akce: 'hodnota' }]]);
+  });
+
+  it('does nothing when the script is missing or blocked', () => {
+    expect(() => {
+      trackUse({ id: 'ico', action: 'sada' });
+    }).not.toThrow();
   });
 });

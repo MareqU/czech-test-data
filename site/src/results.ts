@@ -1,6 +1,6 @@
 // What the page says about a value: the explanation under the big value, the list of more values and the
 // validator verdicts.
-import type { IdentifierInfo } from './catalog.js';
+import type { IdentifierId, IdentifierInfo } from './catalog.js';
 import { copyText, h } from './dom.js';
 import type { Row } from './generate.js';
 import type { KitRow } from './kit.js';
@@ -37,7 +37,7 @@ export function renderList(list: HTMLElement, info: IdentifierInfo, mode: Mode, 
     ...rows.map((row) => {
       const value = h('button', { type: 'button', class: 'value', title: 'Kopírovat' }, row.value);
       value.addEventListener('click', () => {
-        void copyText(row.value, `Zkopírováno: ${row.value}`);
+        void copyText(row.value, `Zkopírováno: ${row.value}`, { id: info.id, action: 'hodnota' });
       });
       const { name, title, text } = explain(info, mode, row);
       const note = name === undefined ? [] : [h('strong', {}, title), ' ', h('code', { class: 'name' }, name), ' ', text];
@@ -62,12 +62,12 @@ export function renderVerdicts(list: HTMLElement, info: IdentifierInfo, rows: re
 }
 
 /** The form-check kit as table rows; clicking a value copies it. On phones CSS stacks each row as a card. */
-export function renderKit(body: HTMLElement, rows: readonly KitRow[]): void {
+export function renderKit(body: HTMLElement, id: IdentifierId, rows: readonly KitRow[]): void {
   body.replaceChildren(
     ...rows.map((row) => {
       const value = h('button', { type: 'button', class: 'value', title: 'Kopírovat' }, row.value);
       value.addEventListener('click', () => {
-        void copyText(row.value, `Zkopírováno: ${row.value}`);
+        void copyText(row.value, `Zkopírováno: ${row.value}`, { id, action: 'hodnota' });
       });
       // Display only: the kit rows keep plain spaces for the exports.
       const title = h('strong', {}, cz(row.title));

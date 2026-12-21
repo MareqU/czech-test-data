@@ -5,7 +5,9 @@ to copy; each identifier page has one big generated value with its Czech explana
 generator's options for valid values), more values, the form-check kit ("Sada": every variant with the expected
 outcome, as JSON for data-driven tests or CSV for Excel), a validator with the meaning of each reason, and the
 equivalent code and CLI command. Seed and reference date are in the URL, so a link reproduces the same values.
-Czech only. Everything runs in the browser; nothing is sent anywhere. No framework, no web fonts.
+Czech only. Everything runs in the browser; generated and
+validated values are never sent anywhere, only visits and generator use are counted (see Analytics). No framework,
+no web fonts.
 
 ## Pages
 
@@ -27,6 +29,18 @@ Deployed by Netlify on every push to `main` (build settings in `netlify.toml` in
 set in the Netlify site's domain settings.
 
 A new page is one more entry in `renderPages()`.
+
+## Analytics
+
+Umami, without cookies. Set `UMAMI_WEBSITE_ID` in `build/analytics.ts`; while it is empty, the pages have no script
+and nothing is counted. Only testovacidata.cz is counted, not localhost or deploy previews.
+
+Event `generator_pouzit`, sent after a successful copy or a download:
+
+- `typ` – page slug, e.g. `rodne-cislo`
+- `akce` – `hodnota` (a value or the whole list) or `sada` (the kit as JSON, CSV or a table)
+
+Never add values, validator input, the seed or options to an event: the footer and the FAQ promise they are not sent.
 
 ## Development
 

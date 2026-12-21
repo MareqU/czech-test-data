@@ -7,6 +7,7 @@ import { IDENTIFIERS } from '../src/catalog.js';
 import { buildOverview } from '../src/overview.js';
 import type { Cell } from '../src/overview.js';
 import { czHtml } from '../src/typography.js';
+import { analyticsScript, UMAMI_WEBSITE_ID } from './analytics.js';
 import { ABOUT, HOME_ABOUT } from './about.js';
 import type { About } from './about.js';
 import { dataPath, prerender, PRERENDER_SEED } from './prerender.js';
@@ -81,8 +82,10 @@ function footer(root: string): string {
   return `<footer class="foot">
       <div class="wrap">
         <p class="foot-author">Vytvořil <a href="${AUTHOR.url}">${AUTHOR.name}</a>.</p>
-        <p>Vše běží ve vašem prohlížeči, nic se neodesílá. Data jsou jen pro testovací systémy: platné rodné číslo nebo
-        telefon může patřit skutečnému člověku, tak na vygenerovaná čísla nevolejte.</p>
+        <p>Generování i ověřování běží ve vašem prohlížeči a hodnoty nikam neodesíláme. Anonymně počítáme jen návštěvy
+        a to, který generátor se používá.</p>
+        <p>Data jsou jen pro testovací systémy: platné rodné číslo nebo telefon může patřit skutečnému člověku, tak na
+        vygenerovaná čísla nevolejte.</p>
         <p>Pravidla podle oficiálních zdrojů (zákon o evidenci obyvatel, ČNB, ČTÚ, OTE, ENTSO-E),
         <a href="${REPOSITORY}/tree/main/docs/rules">přehled pravidel</a>. Knihovna pro testy:
         <a href="${NPM}">npm</a>, <a href="${REPOSITORY}">GitHub</a>. Licence MIT.
@@ -113,7 +116,7 @@ function layout({ root, url, title, description, current, main, script, head = '
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="${ICON}" />
-    <script type="application/ld+json">${STRUCTURED_DATA}</script>${head}
+    <script type="application/ld+json">${STRUCTURED_DATA}</script>${head}${analyticsScript(UMAMI_WEBSITE_ID, SITE)}
     <script type="module" src="/src/${script}.ts"></script>
   </head>
   <body${dataId}>
