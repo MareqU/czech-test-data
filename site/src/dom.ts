@@ -1,4 +1,6 @@
 // Small DOM helpers; the page has no framework.
+import { trackUse } from './analytics.js';
+import type { Use } from './analytics.js';
 
 type Attributes = Readonly<Record<string, string | boolean | undefined>>;
 
@@ -72,22 +74,30 @@ export function toast(message: string): void {
   }, 1600);
 }
 
-/** Copies text and confirms it; clipboard errors (e.g. no permission) are reported, not thrown. */
-export async function copyText(text: string, what = 'Zkopírováno'): Promise<void> {
+/**
+ * Copies text and confirms it; clipboard errors (e.g. no permission) are reported, not thrown.
+ * A successful copy is counted as `use`; leave it out for text that is not generated data.
+ */
+export async function copyText(text: string, what = 'Zkopírováno', use?: Use): Promise<void> {
   try {
     await navigator.clipboard.writeText(text);
-    toast(what);
   } catch {
     toast('Kopírování se nepovedlo – označte text ručně.');
+    return;
+  }
+  toast(what);
+  if (use !== undefined) {
+    trackUse(use);
   }
 }
 
-/** Saves `text` as a file through a temporary link; nothing leaves the browser. */
-export function downloadText(fileName: string, text: string, type: string): void {
+/** Saves `text` as a file through a temporary link; the text never leaves the browser, only `use` is counted. */
+export function downloadText(fileName: string, text: string, type: string, use: Use): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const link = h('a', { href: url, download: fileName });
   document.body.append(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+  trackUse(use);
 }

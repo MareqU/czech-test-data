@@ -90,7 +90,7 @@ function renderKitSection(): void {
   }
   const outcome = buildKit(state);
   kitRows = 'error' in outcome ? [] : outcome.rows;
-  renderKit(byId('kit-rows'), kitRows);
+  renderKit(byId('kit-rows'), state.id, kitRows);
   // The values stay folded until asked for: the exports above are what most visitors want.
   byId('kit-toggle').textContent = `Zobrazit hodnoty (${String(kitRows.length)})`;
   const accept = kitRows.filter((row) => row.expected === 'přijmout').length;
@@ -147,7 +147,7 @@ function wireListActions(): void {
     }
   });
   byId('copy-all').addEventListener('click', () => {
-    void copyText(rows.map((row) => row.value).join('\n'), `Zkopírováno hodnot: ${String(rows.length)}`);
+    void copyText(rows.map((row) => row.value).join('\n'), `Zkopírováno hodnot: ${String(rows.length)}`, { id: state.id, action: 'hodnota' });
   });
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
     button.addEventListener('click', () => {
@@ -163,16 +163,16 @@ function wireKitActions(): void {
     byId('kit').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
   byId('kit-copy').addEventListener('click', () => {
-    void copyText(toTsv(kitRows), `Tabulka zkopírována (${String(kitRows.length)} hodnot), vložte ji do Excelu nebo Jiry`);
+    void copyText(toTsv(kitRows), `Tabulka zkopírována (${String(kitRows.length)} hodnot), vložte ji do Excelu nebo Jiry`, { id: state.id, action: 'sada' });
   });
   byId('kit-csv').addEventListener('click', () => {
-    downloadText(kitFileName(state, 'csv'), toCsv(kitRows), 'text/csv;charset=utf-8');
+    downloadText(kitFileName(state, 'csv'), toCsv(kitRows), 'text/csv;charset=utf-8', { id: state.id, action: 'sada' });
   });
   byId('kit-json-copy').addEventListener('click', () => {
-    void copyText(toJson(state, kitRows), `JSON zkopírován (${String(kitRows.length)} případů)`);
+    void copyText(toJson(state, kitRows), `JSON zkopírován (${String(kitRows.length)} případů)`, { id: state.id, action: 'sada' });
   });
   byId('kit-json').addEventListener('click', () => {
-    downloadText(kitFileName(state, 'json'), toJson(state, kitRows), 'application/json');
+    downloadText(kitFileName(state, 'json'), toJson(state, kitRows), 'application/json', { id: state.id, action: 'sada' });
   });
 }
 
@@ -181,7 +181,7 @@ function wireActions(): void {
   byId('big-value').addEventListener('click', () => {
     const value = rows[Math.min(state.index, rows.length - 1)]?.value;
     if (value !== undefined) {
-      void copyText(value, `Zkopírováno: ${value}`);
+      void copyText(value, `Zkopírováno: ${value}`, { id: state.id, action: 'hodnota' });
     }
   });
   wireListActions();

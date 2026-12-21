@@ -153,7 +153,7 @@ export const HOME_ABOUT: Omit<About, 'source'> = {
     ],
     [
       'Odesílají se někam data, která zadám nebo vygeneruji?',
-      'Ne. Všechno běží ve vašem prohlížeči, generování i ověřování. Stránka nic neodesílá ani neukládá.',
+      'Ne. Generování i ověřování běží ve vašem prohlížeči a hodnoty nikam neodesíláme. Anonymně a bez cookies počítáme jen návštěvy a to, který generátor se používá (služba Umami).',
     ],
     [
       'Jak data použiji v automatických testech?',
