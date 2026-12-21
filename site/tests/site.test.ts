@@ -7,12 +7,14 @@ import { createCz } from 'czech-test-data';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyticsScript } from '../build/analytics.js';
 import { ABOUT, HOME_ABOUT } from '../build/about.js';
+import { FEEDBACK_FORM } from '../build/feedback.js';
 import { LLMS_COMMANDS, renderLlms } from '../build/llms.js';
 import { cellHtml, escapeHtml, renderPages, renderRobots, renderSitemap, SITE, USAGE } from '../build/pages.js';
 import { dataPath, prerender, PRERENDER_SEED, renderData } from '../build/prerender.js';
 import { trackUse } from '../src/analytics.js';
 import { IDENTIFIERS } from '../src/catalog.js';
 import { copyText, downloadText } from '../src/dom.js';
+import { sendFeedback } from '../src/feedback.js';
 import { generateRows, validateLines } from '../src/generate.js';
 import type { Row } from '../src/generate.js';
 import { buildKit, csvValue, kitFileName, toCsv, toJson, toTsv } from '../src/kit.js';
@@ -683,5 +685,38 @@ describe('what counts as a use', () => {
     downloadText('iban.json', '[]', 'application/json', { id: 'iban', action: 'sada' });
     expect(click).toHaveBeenCalledOnce();
     expect(track.mock.calls).toEqual([['generator_pouzit', { typ: 'iban', akce: 'sada' }]]);
+  });
+});
+
+describe('suggestion form', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is on every page with the fields Netlify needs, and says which page it is', () => {
+    for (const page of renderPages()) {
+      const form = /<form [\s\S]*?<\/form>/u.exec(page.html)?.[0] ?? '';
+      expect(form).toContain(`name="${FEEDBACK_FORM}" method="POST" data-netlify="true" netlify-honeypot="web"`);
+      expect(form).toContain(`name="form-name" value="${FEEDBACK_FORM}"`);
+      const slug = page.path === 'index.html' ? 'uvod' : page.path.replace('/index.html', '');
+      expect(form).toContain(`name="stranka" value="${slug}"`);
+      expect(form).toMatch(/<textarea [^>]*name="zprava"[^>]*required>/u);
+      expect(form).toMatch(/<input [^>]*name="email" type="email"(?![^>]*required)/u);
+    }
+  });
+
+  it('posts the fields to the page, without the seed in the referrer', async () => {
+    const fetch = vi.fn(() => Promise.resolve(new Response('')));
+    vi.stubGlobal('fetch', fetch);
+    const fields = new URLSearchParams({ zprava: 'Datová schránka' });
+    expect(await sendFeedback(fields, '/ico/')).toBe(true);
+    expect(fetch.mock.calls).toEqual([['/ico/', { method: 'POST', body: fields, referrerPolicy: 'strict-origin' }]]);
+  });
+
+  it('reports a refused message and a failed connection', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 404 })));
+    expect(await sendFeedback(new URLSearchParams(), '/')).toBe(false);
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+    expect(await sendFeedback(new URLSearchParams(), '/')).toBe(false);
   });
 });

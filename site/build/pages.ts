@@ -9,6 +9,7 @@ import type { Cell } from '../src/overview.js';
 import { czHtml } from '../src/typography.js';
 import { analyticsScript, UMAMI_WEBSITE_ID } from './analytics.js';
 import { ABOUT, HOME_ABOUT } from './about.js';
+import { feedbackSection } from './feedback.js';
 import type { About } from './about.js';
 import { dataPath, prerender, PRERENDER_SEED } from './prerender.js';
 import type { Prerendered } from './prerender.js';
@@ -124,6 +125,7 @@ function layout({ root, url, title, description, current, main, script, head = '
     ${header(root, current)}
     <main class="wrap">
 ${main}
+${feedbackSection(current?.slug ?? 'uvod')}
     </main>
     ${footer(root)}
     <div id="toast" class="toast" role="status" aria-live="polite"></div>

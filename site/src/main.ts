@@ -8,6 +8,7 @@ import type { IdentifierId } from './catalog.js';
 import { renderControls, renderModes, syncDisabled } from './controls.js';
 import type { Scope } from './controls.js';
 import { byId, byTypedId, copyText, downloadText, h, optionalById, revealInRow } from './dom.js';
+import { wireFeedback } from './feedback.js';
 import { generateRows, randomSeed, validateLines } from './generate.js';
 import type { Row } from './generate.js';
 import { buildKit, kitFileName, toCsv, toJson, toTsv } from './kit.js';
@@ -189,6 +190,7 @@ function wireActions(): void {
 }
 
 wireActions();
+wireFeedback();
 revealInRow(document.querySelector('.nav [aria-current="page"]'));
 // The address bar carries the state from the start, so copying it always reproduces the values shown.
 history.replaceState(null, '', `?${query()}`);
