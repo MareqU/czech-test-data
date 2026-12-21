@@ -1058,6 +1058,15 @@ body:not([data-id]) .wrap {
   font-size: 0.88rem;
 }
 
+.feedback summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.feedback details p {
+  margin: 4px 0 0;
+}
+
 .feedback-status {
   margin: 0;
 }

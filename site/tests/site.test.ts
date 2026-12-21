@@ -7,14 +7,14 @@ import { createCz } from 'czech-test-data';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyticsScript } from '../build/analytics.js';
 import { ABOUT, HOME_ABOUT } from '../build/about.js';
-import { FEEDBACK_FORM } from '../build/feedback.js';
+import { FEEDBACK_FORM, FEEDBACK_STORED } from '../build/feedback.js';
 import { LLMS_COMMANDS, renderLlms } from '../build/llms.js';
 import { cellHtml, escapeHtml, renderPages, renderRobots, renderSitemap, SITE, USAGE } from '../build/pages.js';
 import { dataPath, prerender, PRERENDER_SEED, renderData } from '../build/prerender.js';
 import { trackUse } from '../src/analytics.js';
 import { IDENTIFIERS } from '../src/catalog.js';
 import { copyText, downloadText } from '../src/dom.js';
-import { sendFeedback } from '../src/feedback.js';
+import { sendFeedback, wireFeedback } from '../src/feedback.js';
 import { generateRows, validateLines } from '../src/generate.js';
 import type { Row } from '../src/generate.js';
 import { buildKit, csvValue, kitFileName, toCsv, toJson, toTsv } from '../src/kit.js';
@@ -696,8 +696,10 @@ describe('suggestion form', () => {
   it('is on every page with the fields Netlify needs, and says which page it is', () => {
     for (const page of renderPages()) {
       const form = /<form [\s\S]*?<\/form>/u.exec(page.html)?.[0] ?? '';
-      expect(form).toContain(`name="${FEEDBACK_FORM}" method="POST" data-netlify="true" netlify-honeypot="web"`);
+      expect(form).toContain(`name="${FEEDBACK_FORM}" method="POST" action="./" data-netlify="true" netlify-honeypot="web"`);
       expect(form).toContain(`name="form-name" value="${FEEDBACK_FORM}"`);
+      expect(page.html).toContain('<meta name="referrer" content="strict-origin" />');
+      expect(form).toContain(cz(FEEDBACK_STORED));
       const slug = page.path === 'index.html' ? 'uvod' : page.path.replace('/index.html', '');
       expect(form).toContain(`name="stranka" value="${slug}"`);
       expect(form).toMatch(/<textarea [^>]*name="zprava"[^>]*required>/u);
@@ -718,5 +720,78 @@ describe('suggestion form', () => {
     expect(await sendFeedback(new URLSearchParams(), '/')).toBe(false);
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
     expect(await sendFeedback(new URLSearchParams(), '/')).toBe(false);
+  });
+});
+
+/** A stand-in form with the given fields; `send` presses the button. */
+function stubForm(fields: Readonly<Record<string, string>>, fetch: () => Promise<Response>) {
+  class Form {
+    hidden = false;
+    submit: (event: { preventDefault: () => void }) => void = () => undefined;
+    addEventListener(_: string, listener: (event: { preventDefault: () => void }) => void): void {
+      this.submit = listener;
+    }
+  }
+  class Button {
+    disabled = false;
+  }
+  const form = new Form();
+  const button = new Button();
+  const status = { textContent: '' };
+  const elements: Record<string, unknown> = { feedback: form, 'feedback-send': button, 'feedback-status': status };
+  vi.stubGlobal('HTMLFormElement', Form);
+  vi.stubGlobal('HTMLButtonElement', Button);
+  vi.stubGlobal('FormData', function FormData() {
+    return Object.entries(fields);
+  });
+  vi.stubGlobal('document', { getElementById: (id: string) => elements[id] ?? null });
+  vi.stubGlobal('location', { pathname: '/ico/' });
+  const request = vi.fn(fetch);
+  vi.stubGlobal('fetch', request);
+  wireFeedback();
+  const preventDefault = vi.fn();
+  const send = (): void => {
+    form.submit({ preventDefault });
+  };
+  return { form, button, status, request, preventDefault, send };
+}
+
+describe('sending the suggestion form', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('does not send spaces alone', () => {
+    const { form, status, request, preventDefault, send } = stubForm({ zprava: '  \n ' }, () => Promise.resolve(new Response('')));
+    send();
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(request).not.toHaveBeenCalled();
+    expect(status.textContent).toContain('Napište prosím');
+    expect(form.hidden).toBe(false);
+  });
+
+  it('blocks the button while sending, then thanks and hides the form', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const { form, button, status, request, send } = stubForm({ zprava: ' Datová schránka ', stranka: 'ico' }, () => new Promise((resolve) => {
+      answer = resolve;
+    }));
+    send();
+    expect(button.disabled).toBe(true);
+    expect(request.mock.calls).toEqual([['/ico/', expect.objectContaining({ body: new URLSearchParams({ zprava: 'Datová schránka', stranka: 'ico' }) })]]);
+    answer(new Response(''));
+    await vi.waitFor(() => {
+      expect(status.textContent).toContain('Děkujeme');
+    });
+    expect(form.hidden).toBe(true);
+  });
+
+  it('keeps the form with its text after a failure and lets the visitor try again', async () => {
+    const { form, button, status, send } = stubForm({ zprava: 'Datová schránka' }, () => Promise.resolve(new Response('', { status: 500 })));
+    send();
+    await vi.waitFor(() => {
+      expect(status.textContent).toContain('nepovedlo');
+    });
+    expect(form.hidden).toBe(false);
+    expect(button.disabled).toBe(false);
   });
 });

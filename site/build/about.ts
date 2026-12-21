@@ -1,6 +1,7 @@
 // "Jak to funguje" and FAQ of every identifier page: plain Czech text for people and search engines, written into
 // the static HTML only (not into the script). Facts follow the approved rules in docs/rules/<id>.md; each identifier
 // links its main official source.
+import { FEEDBACK_STORED } from './feedback.js';
 import type { IdentifierId } from '../src/catalog.js';
 
 export interface About {
@@ -153,8 +154,9 @@ export const HOME_ABOUT: Omit<About, 'source'> = {
     ],
     [
       'Odesílají se někam data, která zadám nebo vygeneruji?',
-      'Ne. Generování i ověřování běží ve vašem prohlížeči a hodnoty nikam neodesíláme. Anonymně a bez cookies počítáme jen návštěvy a to, který generátor se používá (služba Umami). Odešle se jen to, co sami napíšete do formuláře s návrhem na konci stránky.',
+      'Ne. Generování i ověřování běží ve vašem prohlížeči a hodnoty nikam neodesíláme. Anonymně a bez cookies počítáme jen návštěvy a to, který generátor se používá (služba Umami). Návrh z formuláře na konci stránky k nám odejde, až když ho sami pošlete.',
     ],
+    ['Co se uloží, když pošlu návrh?', FEEDBACK_STORED],
     [
       'Jak data použiji v automatických testech?',
       'Stejné hodnoty vrací knihovna czech-test-data pro JavaScript a TypeScript a její příkazová řádka. Se stejným seedem dostanete při každém běhu testu stejná data.',

@@ -45,8 +45,9 @@ Never add values, validator input, the seed or options to an event: the footer a
 
 Every page ends with a form (`build/feedback.ts`, sent by `src/feedback.ts`) stored by Netlify Forms under the name
 `navrhy`: `zprava`, optional `email` and `stranka` (page slug, `uvod` for the home page). Form detection and e-mail
-notifications are switched on in the Netlify site's settings; detection takes effect with the next deploy. The form
-promises that an e-mail address is deleted after the reply. Locally there is nobody to receive it, so it reports a failure.
+notifications are switched on in the Netlify site's settings; detection takes effect with the next deploy. Netlify
+also stores the IP address and the browser with each message. The form promises that a message is deleted once it
+is dealt with: delete it in Netlify by hand. Locally there is nobody to receive it, so it reports a failure.
 
 ## Development
 

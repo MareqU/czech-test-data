@@ -18,7 +18,7 @@ function fieldsOf(form: HTMLFormElement): URLSearchParams {
   const fields = new URLSearchParams();
   for (const [name, value] of new FormData(form)) {
     if (typeof value === 'string') {
-      fields.append(name, value.trim());
+      fields.append(name, name === 'zprava' || name === 'email' ? value.trim() : value);
     }
   }
   return fields;
