@@ -5,9 +5,8 @@ to copy; each identifier page has one big generated value with its Czech explana
 generator's options for valid values), more values, the form-check kit ("Sada": every variant with the expected
 outcome, as JSON for data-driven tests or CSV for Excel), a validator with the meaning of each reason, and the
 equivalent code and CLI command. Seed and reference date are in the URL, so a link reproduces the same values.
-Czech only. Everything runs in the browser; generated and
-validated values are never sent anywhere, only visits and generator use are counted (see Analytics). No framework,
-no web fonts.
+Czech only. Everything runs in the browser; generated and validated values are never sent anywhere, only visits and
+generator use are counted (see Analytics). No framework, no web fonts.
 
 ## Pages
 

@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCz } from 'czech-test-data';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyticsScript } from '../build/analytics.js';
 import { ABOUT, HOME_ABOUT } from '../build/about.js';
 import { LLMS_COMMANDS, renderLlms } from '../build/llms.js';
@@ -12,6 +12,7 @@ import { cellHtml, escapeHtml, renderPages, renderRobots, renderSitemap, SITE, U
 import { dataPath, prerender, PRERENDER_SEED, renderData } from '../build/prerender.js';
 import { trackUse } from '../src/analytics.js';
 import { IDENTIFIERS } from '../src/catalog.js';
+import { copyText, downloadText } from '../src/dom.js';
 import { generateRows, validateLines } from '../src/generate.js';
 import type { Row } from '../src/generate.js';
 import { buildKit, csvValue, kitFileName, toCsv, toJson, toTsv } from '../src/kit.js';
@@ -625,5 +626,62 @@ describe('analytics', () => {
     expect(() => {
       trackUse({ id: 'ico', action: 'sada' });
     }).not.toThrow();
+  });
+});
+
+describe('what counts as a use', () => {
+  /** Stand-ins for the browser: the clipboard, Umami, and one element that serves as the toast and the link. */
+  function stubBrowser(writeText: () => Promise<void>): { track: ReturnType<typeof vi.fn>; click: ReturnType<typeof vi.fn>; element: { textContent: string } } {
+    const track = vi.fn();
+    const click = vi.fn();
+    const element = {
+      textContent: '',
+      classList: { add: vi.fn(), remove: vi.fn() },
+      setAttribute: vi.fn(),
+      append: vi.fn(),
+      remove: vi.fn(),
+      click,
+    };
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    vi.stubGlobal('umami', { track });
+    vi.stubGlobal('document', { getElementById: () => element, createElement: () => element, body: element });
+    return { track, click, element };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('counts a successful copy once, without the value', async () => {
+    const { track, element } = stubBrowser(() => Promise.resolve());
+    await copyText('27074358', 'Zkopírováno: 27074358', { id: 'ico', action: 'hodnota' });
+    expect(element.textContent).toBe('Zkopírováno: 27074358');
+    expect(track.mock.calls).toEqual([['generator_pouzit', { typ: 'ico', akce: 'hodnota' }]]);
+  });
+
+  it('does not count a copy the browser refused', async () => {
+    const { track, element } = stubBrowser(() => Promise.reject(new Error('denied')));
+    await copyText('27074358', 'Zkopírováno', { id: 'ico', action: 'hodnota' });
+    expect(element.textContent).toContain('Kopírování se nepovedlo');
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it('does not count a copied snippet, which has no use', async () => {
+    const { track, element } = stubBrowser(() => Promise.resolve());
+    await copyText('npm install --save-dev czech-test-data');
+    expect(element.textContent).toBe('Zkopírováno');
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it('counts a download once, without the file', () => {
+    const { track, click } = stubBrowser(() => Promise.resolve());
+    downloadText('iban.json', '[]', 'application/json', { id: 'iban', action: 'sada' });
+    expect(click).toHaveBeenCalledOnce();
+    expect(track.mock.calls).toEqual([['generator_pouzit', { typ: 'iban', akce: 'sada' }]]);
   });
 });
