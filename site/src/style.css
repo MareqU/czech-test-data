@@ -856,7 +856,7 @@ textarea {
 
 /* Home: every identifier at once, values ready to copy. Wider than the other pages, so an IBAN
    written with spaces fits its column on one line. */
-body:not([data-id]) .wrap {
+body:not([data-id], .article-page) .wrap {
   max-width: 1080px;
 }
 
@@ -1056,6 +1056,12 @@ body:not([data-id]) .wrap {
   max-width: 68ch;
 }
 
+.about h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
 .fold summary {
   cursor: pointer;
   color: var(--accent);
@@ -1084,6 +1090,112 @@ body:not([data-id]) .wrap {
 .faq details p {
   margin: 4px 0 8px;
   color: var(--muted);
+}
+
+/* Article: plain reading column, results as a table, method in smaller print */
+.article {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  max-width: 68ch;
+  font-size: 1.06rem;
+  line-height: 1.65;
+}
+
+.article h1 {
+  font-size: clamp(1.6rem, 5vw, 2.3rem);
+  line-height: 1.18;
+}
+
+.article p {
+  margin: 0;
+}
+
+.article code {
+  font-size: 0.94em;
+  white-space: nowrap;
+}
+
+.article-scroll {
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.article-table caption {
+  caption-side: bottom;
+  padding-top: 8px;
+  text-align: left;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.article-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.article-table th,
+.article-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+
+.article-table th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.article-table thead th {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.article-table tbody th {
+  font-weight: 400;
+}
+
+.article-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.article-table .miss {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+@media (max-width: 420px) {
+  .article-table th,
+  .article-table td {
+    padding-inline: 4px;
+  }
+
+  .article-table thead th {
+    font-size: 0.78rem;
+  }
+}
+
+.article-notes {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.article-notes summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 4px 0;
+}
+
+.article-notes details p {
+  margin-top: 8px;
 }
 
 /* Suggestion form at the end of every page */

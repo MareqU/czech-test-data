@@ -42,7 +42,7 @@ async function submit(form: HTMLFormElement): Promise<void> {
   status.textContent = sent ? 'Děkujeme, návrh dorazil.' : 'Odeslání se nepovedlo. Zkuste to prosím znovu za chvíli.';
 }
 
-/** Takes over the submit of the form; called once by both page entries. */
+/** Takes over the submit of the form; called once by every page entry. */
 export function wireFeedback(): void {
   const form = byTypedId('feedback', HTMLFormElement);
   form.addEventListener('submit', (event) => {

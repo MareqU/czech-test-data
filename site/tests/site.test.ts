@@ -7,6 +7,7 @@ import { createCz } from 'czech-test-data';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyticsScript } from '../build/analytics.js';
 import { ABOUT, HOME_ABOUT } from '../build/about.js';
+import { ARTICLE } from '../build/article.js';
 import { FEEDBACK_FORM, FEEDBACK_STORED } from '../build/feedback.js';
 import { LLMS_COMMANDS, renderLlms } from '../build/llms.js';
 import { cellHtml, escapeHtml, renderPages, renderRobots, renderSitemap, SITE, USAGE } from '../build/pages.js';
@@ -26,6 +27,7 @@ import { parseState, serializeState, variantPosition } from '../src/state.js';
 import type { State } from '../src/state.js';
 
 const DEFAULTS = { seed: 7, referenceDate: '2026-10-19' };
+const ARTICLE_PATH = `${ARTICLE.slug}/index.html`;
 const DATA_FILES = new Set(IDENTIFIERS.map(dataPath));
 const CLI = fileURLToPath(new URL('../../dist/cli.mjs', import.meta.url));
 const CACHE = fileURLToPath(new URL('../node_modules/.cache/snippets/', import.meta.url));
@@ -205,8 +207,8 @@ describe('URL state', () => {
 describe('pages', () => {
   const pages = renderPages();
 
-  it('has the home page and one page per identifier, each in its own directory', () => {
-    expect(pages.map((page) => page.path)).toEqual(['index.html', ...IDENTIFIERS.map((info) => `${info.slug}/index.html`)]);
+  it('has the home page, one page per identifier and the article, each in its own directory', () => {
+    expect(pages.map((page) => page.path)).toEqual(['index.html', ...IDENTIFIERS.map((info) => `${info.slug}/index.html`), ARTICLE_PATH]);
   });
 
   it.each(pages.map((page) => [page.path, page] as const))('%s has its title, h1 and description in the HTML', (_, page) => {
@@ -259,7 +261,7 @@ describe('site address', () => {
   const pages = renderPages();
 
   it('gives every page its canonical address on the site, the same for sharing (og:url)', () => {
-    expect(pages.map((page) => page.url)).toEqual([SITE, ...IDENTIFIERS.map((info) => `${SITE}${info.slug}/`)]);
+    expect(pages.map((page) => page.url)).toEqual([SITE, ...IDENTIFIERS.map((info) => `${SITE}${info.slug}/`), `${SITE}${ARTICLE.slug}/`]);
     for (const page of pages) {
       expect(page.html).toContain(`<link rel="canonical" href="${page.url}" />`);
       expect(page.html).toContain(`<meta property="og:url" content="${page.url}" />`);
@@ -314,7 +316,7 @@ describe('form-check kit', () => {
   });
 
   it('is offered on every identifier page, and on the home page for each identifier of the overview', () => {
-    for (const page of renderPages()) {
+    for (const page of renderPages().filter(({ path }) => path !== ARTICLE_PATH)) {
       expect(page.html, page.path).toContain('id="kit"');
       expect(page.html.includes('id="kit-open"'), page.path).toBe(page.path !== 'index.html');
     }
@@ -510,8 +512,8 @@ describe('search engines', () => {
     return JSON.parse(blocks.at(-1)?.[1] ?? 'null') as Record<string, unknown>;
   }
 
-  it('says "Generátor" in the title of every page', () => {
-    for (const page of pages) {
+  it('says "Generátor" in the title of every page with a generator', () => {
+    for (const page of pages.filter(({ path }) => path !== ARTICLE_PATH)) {
       expect(page.title, page.path).toMatch(/^Generátor /u);
     }
   });
@@ -556,6 +558,29 @@ describe('search engines', () => {
     for (const [question] of HOME_ABOUT.faq) {
       expect(home).toContain(`<summary>${czHtml(escapeHtml(question))}</summary>`);
     }
+  });
+});
+
+describe('article', () => {
+  const page = renderPages().find(({ path }) => path === ARTICLE_PATH)?.html ?? '';
+
+  it('is linked from the home page and the birth number page, and links back to the generator', () => {
+    const linking = renderPages().filter(({ html }) => new RegExp(`href="\\.\\.?/${ARTICLE.slug}/"`).test(html));
+    expect(linking.map(({ path }) => path)).toEqual(['index.html', 'rodne-cislo/index.html']);
+    expect(page).toContain('<a href="../rodne-cislo/">generátoru rodných čísel</a>');
+  });
+
+  it('calls valid only the numbers the library accepts', () => {
+    for (const value of ['485612/123', '852615/1238']) {
+      expect(page).toContain(`<code>${value}</code>`);
+      expect(createCz().validate.birthNumber(value)).toEqual({ valid: true });
+    }
+  });
+
+  it('is described as an article for sharing and search engines', () => {
+    expect(page).toContain('<meta property="og:type" content="article" />');
+    expect(page).toContain('"@type":"Article"');
+    expect(page).toContain('<a class="skip" href="#article">');
   });
 });
 
