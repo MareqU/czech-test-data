@@ -2,7 +2,7 @@
 
 A static site for testers. The home page shows every identifier at once with a valid, an edge and an invalid value
 to copy; each identifier page has one big generated value with its Czech explanation, variant chips (or the
-generator's options for valid values), more values, the form-check kit ("Sada": every variant with the expected
+generator's options for valid values), more values, the form-check kit ("Sada pro test": every variant with the expected
 outcome, as JSON for data-driven tests or CSV for Excel), a validator with the meaning of each reason, and the
 equivalent code and CLI command. Seed and reference date are in the URL, so a link reproduces the same values.
 Czech only. Everything runs in the browser; generated and validated values are never sent anywhere, only visits and

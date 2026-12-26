@@ -271,7 +271,7 @@ function overview(referenceDate: string): string {
             <td id="cell-${info.id}-edge" class="cell edge" data-label="Hraniční">${content(edge)}</td>
             <td id="cell-${info.id}-invalid" class="cell bad" data-label="Chybné">${content(invalid)}</td>
             <td class="cell-kit"><button class="button small" type="button" data-kit="${info.id}"
-              aria-controls="kit">Sada</button></td>
+              aria-controls="kit" aria-label="Sada pro test: ${escapeHtml(info.short)}">Sada pro test</button></td>
           </tr>`;
   }).join('\n          ');
   return `
@@ -280,6 +280,9 @@ function overview(referenceDate: string): string {
           <p class="hint">Kliknutím na hodnotu ji zkopírujete.</p>
           <button id="new-values" class="button" type="button">Nové hodnoty</button>
         </div>
+        <p class="hint"><strong>Název údaje</strong> otevře jeho generátor s dalšími volbami a validátorem.
+        <strong>Sada pro test</strong> připraví platné, hraniční i chybné hodnoty pro jedno pole formuláře a u každé
+        řekne, jestli ji má formulář přijmout.</p>
         <table class="overview-table">
           <thead><tr><th scope="col">Údaj</th><th scope="col">Platné</th><th scope="col">Hraniční <span>projde</span></th><th scope="col">Chybné <span>neprojde</span></th>
             <th scope="col"><span class="visually-hidden">Sada pro ověření formuláře</span></th></tr></thead>
@@ -287,9 +290,6 @@ function overview(referenceDate: string): string {
           ${rows}
           </tbody>
         </table>
-        <p class="hint"><strong>Sada</strong> připraví všechno, co vyzkoušet v jednom poli formuláře: platné, hraniční
-        i chybné hodnoty a u každé, jestli ji má formulář přijmout, nebo odmítnout. Konkrétní variantu, volby jako pohlaví
-        nebo kód banky a validátor najdete na stránce údaje: stačí kliknout na jeho název.</p>
       </section>
 
 ${KIT_SECTION}`;
@@ -306,7 +306,7 @@ function library(): string {
           <li><strong>Stejná data při každém běhu.</strong> Seed místo náhody, takže test nezačne padat sám od sebe.</li>
           <li><strong>Chyby se jménem.</strong> <code>cz.ico.invalid('badChecksum')</code> místo ručně vymyšlené hodnoty.</li>
           <li><strong>Bez závislostí, s typy.</strong> Pro TypeScript i JavaScript a s příkazovou řádkou
-          (<code>npx czech-test-data ico --count 10</code>).</li>
+          (<code class="command">npx <span>czech-test-data</span> ico <span>--count 10</span></code>).</li>
         </ul>
         <div class="snippet"><div class="snippet-head"><span>Instalace</span>
           <button class="button small" type="button" data-copy="install">Kopírovat</button></div>
@@ -349,22 +349,28 @@ function webApplication(name: string, url: string, description: string): Record<
 }
 
 /** "Jak to funguje" (or another heading) and the FAQ; texts in build/about.ts, `note` closes the first section. */
-function aboutMarkup(about: Omit<About, 'source'>, heading: string, note = ''): string {
+function aboutMarkup(about: Omit<About, 'source'>, heading: string, note = '', folded = false): string {
   const how = about.how.map((text) => `<p>${escapeHtml(text)}</p>`).join('\n        ');
   const faq = about.faq
-    .map(([question, answer]) => `<dt>${escapeHtml(question)}</dt>\n          <dd>${escapeHtml(answer)}</dd>`)
+    .map(([question, answer]) => `<details><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`)
     .join('\n          ');
+  const title = `<h2 id="about-title">${heading}</h2>`;
+  const text = folded
+    ? `<details class="fold"><summary>${title}</summary>
+        ${how}${note}
+        </details>`
+    : `${title}
+        ${how}${note}`;
   return `
       <section class="block about" aria-labelledby="about-title">
-        <h2 id="about-title">${heading}</h2>
-        ${how}${note}
+        ${text}
       </section>
 
       <section class="block about" aria-labelledby="faq-title">
         <h2 id="faq-title">Časté otázky</h2>
-        <dl class="faq">
+        <div class="faq">
           ${faq}
-        </dl>
+        </div>
       </section>`;
 }
 
@@ -405,7 +411,7 @@ function homePage(referenceDate: string): Page {
       </div>
 ${overview(referenceDate)}
 ${library()}
-${aboutMarkup(HOME_ABOUT, 'Co je generátor testovacích dat')}`;
+${aboutMarkup(HOME_ABOUT, 'Co je generátor testovacích dat', '', true)}`;
   const html = layout({
     root: './',
     url: SITE,

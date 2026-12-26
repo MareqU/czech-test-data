@@ -526,7 +526,7 @@ describe('search engines', () => {
       expect(html, info.id).toContain('<h2 id="about-title">Jak to funguje</h2>');
       expect(html, info.id).toContain(`<a href="${about.source[1]}">`);
       for (const [question] of about.faq) {
-        expect(html, info.id).toContain(`<dt>${czHtml(escapeHtml(question))}</dt>`);
+        expect(html, info.id).toContain(`<summary>${czHtml(escapeHtml(question))}</summary>`);
       }
     }
   });
@@ -551,10 +551,10 @@ describe('search engines', () => {
 
   it('explains the tool on the home page and answers its questions', () => {
     const home = pages.find((page) => page.path === 'index.html')?.html ?? '';
-    expect(home).toContain('<h2 id="about-title">Co je generátor testovacích dat</h2>');
+    expect(home).toContain('<summary><h2 id="about-title">Co je generátor testovacích dat</h2></summary>');
     expect(HOME_ABOUT.faq.length).toBeGreaterThanOrEqual(3);
     for (const [question] of HOME_ABOUT.faq) {
-      expect(home).toContain(`<dt>${czHtml(escapeHtml(question))}</dt>`);
+      expect(home).toContain(`<summary>${czHtml(escapeHtml(question))}</summary>`);
     }
   });
 });
