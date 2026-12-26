@@ -374,8 +374,14 @@ h2 {
 
 /* Home: why the library; the package name and commands never break at their hyphens */
 .package-name,
-.reasons code {
+.reasons code,
+.reasons .command span {
   white-space: nowrap;
+}
+
+/* The longest command is wider than a phone: it may break between its parts. */
+.reasons .command {
+  white-space: normal;
 }
 
 .reasons {
@@ -848,10 +854,10 @@ textarea {
   }
 }
 
-/* Home: every identifier at once, values ready to copy. Wider than the other pages, so a 24-character IBAN
-   fits its column on one line. */
-body:not([data-id]) .wrap {
-  max-width: 1000px;
+/* Home: every identifier at once, values ready to copy. Wider than the other pages, so an IBAN
+   written with spaces fits its column on one line. */
+body:not([data-id], .article-page) .wrap {
+  max-width: 1080px;
 }
 
 .overview-head .button {
@@ -904,13 +910,9 @@ body:not([data-id]) .wrap {
 }
 
 .overview-table tbody th a {
-  color: var(--text);
-  text-decoration: none;
-}
-
-.overview-table tbody th a:hover {
   color: var(--accent);
   text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
 
 .cell-value {
@@ -945,6 +947,7 @@ body:not([data-id]) .wrap {
 }
 
 .overview-table .cell-kit {
+  white-space: nowrap;
   padding-right: 0;
   text-align: right;
 }
@@ -955,8 +958,21 @@ body:not([data-id]) .wrap {
   color: var(--on-accent);
 }
 
-/* Phones: one card per identifier, the three values under its name */
-@media (max-width: 640px) {
+/* Phones and tablets: one card per identifier, the three values under its name */
+@media (max-width: 1079px) {
+  .cell-value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* A taller area to tap; the negative margin keeps the layout as it is. */
+  .cell-value,
+  .value {
+    position: relative;
+    padding-block: 10px;
+    margin-block: -8px;
+  }
+
   .overview-table thead {
     display: none;
   }
@@ -983,6 +999,25 @@ body:not([data-id]) .wrap {
     display: block;
     font-size: 0.78rem;
     color: var(--muted);
+  }
+}
+
+/* Tablets: the name and the kit button on the first line, the three values side by side below */
+@media (min-width: 641px) and (max-width: 1079px) {
+  .overview-table tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+
+  .overview-table .cell-kit {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .overview-table tbody th {
+    grid-row: 1;
+    grid-column: 1 / 3;
   }
 }
 
@@ -1021,21 +1056,146 @@ body:not([data-id]) .wrap {
   max-width: 68ch;
 }
 
+.about h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.fold summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.fold h2 {
+  display: inline;
+  color: var(--text);
+}
+
+.fold p {
+  margin-top: 14px;
+}
+
 .faq {
-  margin: 0;
   display: grid;
-  gap: 4px;
+  gap: 8px;
 }
 
-.faq dt {
-  font-weight: 600;
-  margin-top: 10px;
+.faq summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 4px 0;
 }
 
-.faq dd {
-  margin: 0;
+.faq details p {
+  margin: 4px 0 8px;
   color: var(--muted);
+}
+
+/* Article: plain reading column, results as a table, method in smaller print */
+.article {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
   max-width: 68ch;
+  font-size: 1.06rem;
+  line-height: 1.65;
+}
+
+.article h1 {
+  font-size: clamp(1.6rem, 5vw, 2.3rem);
+  line-height: 1.18;
+}
+
+.article p {
+  margin: 0;
+}
+
+.article code {
+  font-size: 0.94em;
+  white-space: nowrap;
+}
+
+.article-scroll {
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.article-table caption {
+  caption-side: bottom;
+  padding-top: 8px;
+  text-align: left;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.article-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.article-table th,
+.article-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+
+.article-table th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.article-table thead th {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.article-table tbody th {
+  font-weight: 400;
+}
+
+.article-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.article-table .miss {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+@media (max-width: 420px) {
+  .article-table th,
+  .article-table td {
+    padding-inline: 4px;
+  }
+
+  .article-table thead th {
+    font-size: 0.78rem;
+  }
+}
+
+.article-notes {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.article-notes summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 4px 0;
+}
+
+.article-notes details p {
+  margin-top: 8px;
 }
 
 /* Suggestion form at the end of every page */

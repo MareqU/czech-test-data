@@ -1,4 +1,4 @@
-// Static HTML of every page: the home page and one page per identifier, all from src/catalog.ts. The Vite plugin
+// Static HTML of every page: the home page, one page per identifier (src/catalog.ts) and the article. The Vite plugin
 // (build/plugin.ts) writes them before the dev server or the build starts; they are generated, never edited.
 // Titles, descriptions, headings and intro texts are in the HTML itself, so search engines see them without JS.
 // Links are relative (./ico/, ../), so the site works from any path; canonical URLs point to SITE.
@@ -9,6 +9,7 @@ import type { Cell } from '../src/overview.js';
 import { czHtml } from '../src/typography.js';
 import { analyticsScript, UMAMI_WEBSITE_ID } from './analytics.js';
 import { ABOUT, HOME_ABOUT } from './about.js';
+import { ARTICLE } from './article.js';
 import { feedbackSection } from './feedback.js';
 import type { About } from './about.js';
 import { dataPath, prerender, PRERENDER_SEED } from './prerender.js';
@@ -50,7 +51,7 @@ export function escapeHtml(text: string): string {
 }
 
 interface Layout {
-  /** `./` on the home page, `../` on an identifier page: the way back to the site root. */
+  /** `./` on the home page, `../` on every other page: the way back to the site root. */
   readonly root: string;
   /** Canonical address of the page. */
   readonly url: string;
@@ -58,19 +59,21 @@ interface Layout {
   readonly description: string;
   readonly current?: IdentifierInfo;
   readonly main: string;
-  /** Entry script: the overview on the home page, the generator on identifier pages. */
-  readonly script: 'home' | 'main';
+  /** Entry script: the overview on the home page, the generator on identifier pages, the article. */
+  readonly script: 'home' | 'main' | 'article';
+  /** Which page a message from the suggestion form came from. */
+  readonly feedbackPage: string;
   /** Extra elements for <head>. */
   readonly head?: string;
 }
 
-function header(root: string, current: IdentifierInfo | undefined): string {
+function header(root: string, script: Layout['script'], current: IdentifierInfo | undefined): string {
   const links = IDENTIFIERS.map((info) => {
     const here = info === current ? ' aria-current="page"' : '';
     return `<a href="${root}${info.slug}/"${here}>${escapeHtml(info.short)}</a>`;
   }).join('');
   // The home page lists every identifier in its table, so it needs no nav row.
-  const nav = current === undefined ? '' : `\n      <nav class="wrap nav" aria-label="Generátory">${links}</nav>`;
+  const nav = script === 'home' ? '' : `\n      <nav class="wrap nav" aria-label="Generátory">${links}</nav>`;
   return `<header class="top">
       <div class="wrap top-row">
         <a class="brand" href="${root}">czech-test-data</a>
@@ -96,7 +99,8 @@ function footer(root: string): string {
     </footer>`;
 }
 
-function layout({ root, url, title, description, current, main, script, head = '' }: Layout): string {
+function layout({ root, url, title, description, current, main, script, feedbackPage, head = '' }: Layout): string {
+  const isArticle = script === 'article';
   const dataId = current === undefined ? '' : ` data-id="${current.id}"`;
   // Czech typography for every text of the page (not attributes, not code): see src/typography.ts.
   return czHtml(`<!doctype html>
@@ -110,7 +114,7 @@ function layout({ root, url, title, description, current, main, script, head = '
     <meta name="referrer" content="strict-origin" />
     <meta name="author" content="${AUTHOR.name}" />
     <link rel="canonical" href="${url}" />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content="${isArticle ? 'article' : 'website'}" />
     <meta property="og:locale" content="cs_CZ" />
     <meta property="og:site_name" content="Česká testovací data" />
     <meta property="og:url" content="${url}" />
@@ -122,12 +126,12 @@ function layout({ root, url, title, description, current, main, script, head = '
     <script type="application/ld+json">${STRUCTURED_DATA}</script>${head}${analyticsScript(UMAMI_WEBSITE_ID, SITE)}
     <script type="module" src="/src/${script}.ts"></script>
   </head>
-  <body${dataId}>
-    <a class="skip" href="#generator">Přeskočit na generátor</a>
-    ${header(root, current)}
+  <body${dataId}${isArticle ? ' class="article-page"' : ''}>
+    ${isArticle ? '<a class="skip" href="#article">Přeskočit na článek</a>' : '<a class="skip" href="#generator">Přeskočit na generátor</a>'}
+    ${header(root, script, current)}
     <main class="wrap">
 ${main}
-${feedbackSection(current?.slug ?? 'uvod')}
+${feedbackSection(feedbackPage)}
     </main>
     ${footer(root)}
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -271,7 +275,7 @@ function overview(referenceDate: string): string {
             <td id="cell-${info.id}-edge" class="cell edge" data-label="Hraniční">${content(edge)}</td>
             <td id="cell-${info.id}-invalid" class="cell bad" data-label="Chybné">${content(invalid)}</td>
             <td class="cell-kit"><button class="button small" type="button" data-kit="${info.id}"
-              aria-controls="kit">Sada</button></td>
+              aria-controls="kit" aria-label="Sada pro test: ${escapeHtml(info.short)}">Sada pro test</button></td>
           </tr>`;
   }).join('\n          ');
   return `
@@ -280,6 +284,9 @@ function overview(referenceDate: string): string {
           <p class="hint">Kliknutím na hodnotu ji zkopírujete.</p>
           <button id="new-values" class="button" type="button">Nové hodnoty</button>
         </div>
+        <p class="hint"><strong>Název údaje</strong> otevře jeho generátor s dalšími volbami a validátorem.
+        <strong>Sada pro test</strong> připraví platné, hraniční i chybné hodnoty pro jedno pole formuláře a u každé
+        řekne, jestli ji má formulář přijmout.</p>
         <table class="overview-table">
           <thead><tr><th scope="col">Údaj</th><th scope="col">Platné</th><th scope="col">Hraniční <span>projde</span></th><th scope="col">Chybné <span>neprojde</span></th>
             <th scope="col"><span class="visually-hidden">Sada pro ověření formuláře</span></th></tr></thead>
@@ -287,9 +294,6 @@ function overview(referenceDate: string): string {
           ${rows}
           </tbody>
         </table>
-        <p class="hint"><strong>Sada</strong> připraví všechno, co vyzkoušet v jednom poli formuláře: platné, hraniční
-        i chybné hodnoty a u každé, jestli ji má formulář přijmout, nebo odmítnout. Konkrétní variantu, volby jako pohlaví
-        nebo kód banky a validátor najdete na stránce údaje: stačí kliknout na jeho název.</p>
       </section>
 
 ${KIT_SECTION}`;
@@ -306,7 +310,7 @@ function library(): string {
           <li><strong>Stejná data při každém běhu.</strong> Seed místo náhody, takže test nezačne padat sám od sebe.</li>
           <li><strong>Chyby se jménem.</strong> <code>cz.ico.invalid('badChecksum')</code> místo ručně vymyšlené hodnoty.</li>
           <li><strong>Bez závislostí, s typy.</strong> Pro TypeScript i JavaScript a s příkazovou řádkou
-          (<code>npx czech-test-data ico --count 10</code>).</li>
+          (<code class="command">npx <span>czech-test-data</span> ico <span>--count 10</span></code>).</li>
         </ul>
         <div class="snippet"><div class="snippet-head"><span>Instalace</span>
           <button class="button small" type="button" data-copy="install">Kopírovat</button></div>
@@ -349,24 +353,42 @@ function webApplication(name: string, url: string, description: string): Record<
 }
 
 /** "Jak to funguje" (or another heading) and the FAQ; texts in build/about.ts, `note` closes the first section. */
-function aboutMarkup(about: Omit<About, 'source'>, heading: string, note = ''): string {
+function aboutMarkup(about: Omit<About, 'source'>, heading: string, note = '', folded = false): string {
   const how = about.how.map((text) => `<p>${escapeHtml(text)}</p>`).join('\n        ');
   const faq = about.faq
-    .map(([question, answer]) => `<dt>${escapeHtml(question)}</dt>\n          <dd>${escapeHtml(answer)}</dd>`)
+    .map(([question, answer]) => `<details><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`)
     .join('\n          ');
+  const title = `<h2 id="about-title">${heading}</h2>`;
+  const text = folded
+    ? `<details class="fold"><summary>${title}</summary>
+        ${how}${note}
+        </details>`
+    : `${title}
+        ${how}${note}`;
   return `
       <section class="block about" aria-labelledby="about-title">
-        <h2 id="about-title">${heading}</h2>
-        ${how}${note}
+        ${text}
       </section>
 
       <section class="block about" aria-labelledby="faq-title">
         <h2 id="faq-title">Časté otázky</h2>
-        <dl class="faq">
+        <div class="faq">
           ${faq}
-        </dl>
+        </div>
       </section>`;
 }
+
+/** On the home page: the articles, one <h3> and a sentence each. */
+const ARTICLES = `
+      <section class="block about" aria-labelledby="articles-title">
+        <h2 id="articles-title">Články</h2>
+        <h3><a href="./${ARTICLE.slug}/">Umí AI napsat kontrolu rodného čísla?</a></h3>
+        <p>Čtyři AI dostaly třikrát stejné zadání. Čtyři z dvanácti kódů odmítly platné rodné číslo.</p>
+      </section>`;
+
+/** On the birth number page: the way to the article. */
+const ARTICLE_LINK = `
+        <p>Umí AI napsat kontrolu rodného čísla? <a href="../${ARTICLE.slug}/">Test čtyř AI nástrojů</a>.</p>`;
 
 /** "Jak to funguje" and the FAQ of an identifier page, with its official source. */
 function aboutSections(info: IdentifierInfo): string {
@@ -374,7 +396,7 @@ function aboutSections(info: IdentifierInfo): string {
   const note = `
         <p class="hint">Zdroj: <a href="${url}">${escapeHtml(label)}</a>. Všechna pravidla s odkazy:
         <a href="${REPOSITORY}/blob/main/docs/rules/${info.id}.md">docs/rules/${info.id}.md</a>.</p>`;
-  return aboutMarkup(ABOUT[info.id], 'Jak to funguje', note);
+  return aboutMarkup(ABOUT[info.id], 'Jak to funguje', info.id === 'birthNumber' ? note + ARTICLE_LINK : note);
 }
 
 /** schema.org FAQPage of a list of questions. */
@@ -404,12 +426,14 @@ function homePage(referenceDate: string): Page {
         <p class="lead">${HOME_LEAD}</p>
       </div>
 ${overview(referenceDate)}
+${ARTICLES}
 ${library()}
-${aboutMarkup(HOME_ABOUT, 'Co je generátor testovacích dat')}`;
+${aboutMarkup(HOME_ABOUT, 'Co je generátor testovacích dat', '', true)}`;
   const html = layout({
     root: './',
     url: SITE,
     script: 'home',
+    feedbackPage: 'uvod',
     title: HOME_TITLE,
     description: HOME_DESCRIPTION,
     main,
@@ -432,13 +456,34 @@ ${identifierSections(pre)}
 ${aboutSections(info)}`;
   const url = `${SITE}${info.slug}/`;
   const head = `\n    <link rel="alternate" type="application/json" href="../${dataPath(info)}" title="Sada pro ověření formuláře (JSON)" />${identifierJsonLd(info, url)}`;
-  const html = layout({ root: '../', url, script: 'main', title: info.page.title, description: info.page.description, current: info, main, head });
+  const html = layout({ root: '../', url, script: 'main', feedbackPage: info.slug, title: info.page.title, description: info.page.description, current: info, main, head });
   return { name: info.slug, path: `${info.slug}/index.html`, title: info.page.title, h1: info.page.h1, url, html };
+}
+
+/** The article; its main link leads to the birth number generator. */
+function articlePage(): Page {
+  const { slug, title, h1, description, body } = ARTICLE;
+  const url = `${SITE}${slug}/`;
+  const main = `      <article id="article" class="article">
+        <h1>${escapeHtml(h1)}</h1>
+${body}
+      </article>`;
+  const head = jsonLd({
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: h1,
+    description,
+    url,
+    inLanguage: 'cs',
+    author: { '@type': 'Person', name: AUTHOR.name, url: AUTHOR.url },
+  });
+  const html = layout({ root: '../', url, script: 'article', feedbackPage: slug, title, description, main, head });
+  return { name: slug, path: `${slug}/index.html`, title, h1, url, html };
 }
 
 /** Every page of the site; `referenceDate` ("today") dates the values written into the HTML. */
 export function renderPages(referenceDate = createCz().referenceDate): Page[] {
-  return [homePage(referenceDate), ...IDENTIFIERS.map((info) => identifierPage(info, referenceDate))];
+  return [homePage(referenceDate), ...IDENTIFIERS.map((info) => identifierPage(info, referenceDate)), articlePage()];
 }
 
 /** /sitemap.xml: every page by its canonical address. */
