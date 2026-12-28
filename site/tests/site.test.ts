@@ -12,7 +12,7 @@ import { FEEDBACK_FORM, FEEDBACK_STORED } from '../build/feedback.js';
 import { LLMS_COMMANDS, renderLlms } from '../build/llms.js';
 import { cellHtml, escapeHtml, renderPages, renderRobots, renderSitemap, SITE, USAGE } from '../build/pages.js';
 import { dataPath, prerender, PRERENDER_SEED, renderData } from '../build/prerender.js';
-import { trackUse } from '../src/analytics.js';
+import { trackUse, wireArticle } from '../src/analytics.js';
 import { IDENTIFIERS } from '../src/catalog.js';
 import { copyText, downloadText } from '../src/dom.js';
 import { sendFeedback, wireFeedback } from '../src/feedback.js';
@@ -567,7 +567,7 @@ describe('article', () => {
   it('is linked from the home page and the birth number page, and links back to the generator', () => {
     const linking = renderPages().filter(({ html }) => new RegExp(`href="\\.\\.?/${ARTICLE.slug}/"`).test(html));
     expect(linking.map(({ path }) => path)).toEqual(['index.html', 'rodne-cislo/index.html']);
-    expect(page).toContain('<a href="../rodne-cislo/">generátoru rodných čísel</a>');
+    expect(page).toContain('<a href="../rodne-cislo/" data-track="generator">generátoru rodných čísel</a>');
   });
 
   it('calls valid only the numbers the library accepts', () => {
@@ -653,6 +653,27 @@ describe('analytics', () => {
     expect(() => {
       trackUse({ id: 'ico', action: 'sada' });
     }).not.toThrow();
+  });
+
+  it('counts the link and the opened notes of the article, each once', () => {
+    const page = renderPages().find(({ path }) => path === ARTICLE_PATH)?.html ?? '';
+    const marked = [...page.matchAll(/<(\w+)[^>]* data-track="([^"]+)"/gu)].map(([, tag = '', name = '']) =>
+      Object.assign(new EventTarget(), { tagName: tag.toUpperCase(), dataset: { track: name } }));
+    const track = vi.fn();
+    vi.stubGlobal('umami', { track });
+    vi.stubGlobal('document', { querySelectorAll: () => marked });
+    wireArticle();
+    expect(track).not.toHaveBeenCalled();
+    for (const element of marked) {
+      const type = element.tagName === 'DETAILS' ? 'toggle' : 'click';
+      element.dispatchEvent(new Event(type));
+      element.dispatchEvent(new Event(type));
+    }
+    expect(track.mock.calls).toEqual([
+      ['clanek_klik', { akce: 'generator' }],
+      ['clanek_klik', { akce: 'jak-jsem-meril' }],
+      ['clanek_klik', { akce: 'proc-je-platne' }],
+    ]);
   });
 });
 

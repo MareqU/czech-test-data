@@ -86,8 +86,8 @@ function footer(root: string): string {
   return `<footer class="foot">
       <div class="wrap">
         <p class="foot-author">Vytvořil <a href="${AUTHOR.url}">${AUTHOR.name}</a>.</p>
-        <p>Generování i ověřování běží ve vašem prohlížeči a hodnoty nikam neodesíláme. Anonymně počítáme jen návštěvy
-        a to, který generátor se používá. Návrh z formuláře k nám odejde, až když ho sami pošlete.</p>
+        <p>Generování i ověřování běží ve vašem prohlížeči a hodnoty nikam neodesíláme. Anonymně počítáme jen návštěvy,
+        použití generátorů a kliknutí v článku. Návrh z formuláře k nám odejde, až když ho sami pošlete.</p>
         <p>Data jsou jen pro testovací systémy: platné rodné číslo nebo telefon může patřit skutečnému člověku, tak na
         vygenerovaná čísla nevolejte.</p>
         <p>Pravidla podle oficiálních zdrojů (zákon o evidenci obyvatel, ČNB, ČTÚ, OTE, ENTSO-E),

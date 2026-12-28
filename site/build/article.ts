@@ -23,15 +23,15 @@ export const ARTICLE = {
         </div>
         <p>Claude a Copilot prošly celou tabulkou bez chyby. Ani Claude ale nebyl neomylný. Všechny tři jeho implementace následně odmítly další platné číslo: <code>852615/1238</code>.</p>
         <p>Stejné zadání totiž nezaručuje stejný výsledek. A ani kód, který vypadá správně a projde několika testy, nemusí správně řešit všechny případy.</p>
-        <p>Zkuste svůj formulář s čísly <code>485612/123</code> a&nbsp;<code>852615/1238</code>. Obě by měla projít. Další záludné případy najdete v mém bezplatném <a href="../rodne-cislo/">generátoru rodných čísel</a>.</p>
+        <p>Zkuste svůj formulář s čísly <code>485612/123</code> a&nbsp;<code>852615/1238</code>. Obě by měla projít. Další záludné případy najdete v mém bezplatném <a href="../rodne-cislo/" data-track="generator">generátoru rodných čísel</a>.</p>
         <p>AI vám pokaždé napíše trochu jiný kód. Deterministické testy ho pokaždé ověří stejně.</p>
         <div class="article-notes">
-          <details>
+          <details data-track="jak-jsem-meril">
             <summary>Jak jsem měřil</summary>
             <p>Prosinec 2026, GPT-6 Luna, Claude Sonnet 5.6, Copilot a Gemini ve verzi zdarma, 20 čísel na každý případ. Test jsem po prvních výsledcích zpřesnil a všechny kódy přepočítal stejně. Na žebříček modelů jsou tři pokusy málo.</p>
             <p><strong>Zadání:</strong> „Napiš v JavaScriptu funkci jeRodneCislo(hodnota). Dostane text z formulářového pole a vrátí true, když je to platné české rodné číslo, jinak false. Pošli jen kód, bez knihoven a bez exportu.“</p>
           </details>
-          <details>
+          <details data-track="proc-je-platne">
             <summary>Proč je <code>852615/1238</code> platné</summary>
             <p>Když na některý den dojdou čísla, může se od roku 2004 mužům přičíst k měsíci 20 a ženám 70 (§ 13 odst. 5 zákona č. 133/2000 Sb.). Claude to dovolil jen lidem narozeným od roku 2004. Rozhoduje ale, kdy člověk číslo dostal, ne kdy se narodil. Číslo jsem vybral až po přečtení kódů, proto není v tabulce. Jestli takové číslo někdo narozený před rokem 2004 opravdu má, nevím.</p>
           </details>

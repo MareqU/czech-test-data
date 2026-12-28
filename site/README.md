@@ -41,6 +41,11 @@ Event `generator_pouzit`, sent after a successful copy or a download:
 - `typ` – page slug, e.g. `rodne-cislo`
 - `akce` – `hodnota` (a value or the whole list) or `sada` (the kit as JSON, CSV or a table)
 
+Event `clanek_klik`, sent from the article, each `akce` at most once per page load. Elements are marked with
+`data-track` in `build/article.ts`:
+
+- `akce` – `generator` (the link to the birth number generator), `jak-jsem-meril` or `proc-je-platne` (a note opened)
+
 Never add values, validator input, the seed or options to an event: the footer and the FAQ promise they are not sent.
 
 ## Suggestions
